@@ -197,6 +197,11 @@ class AsyncVideoResource:
         ``status="COMPLETED"`` with the bytes on ``.video``. VPS-backed models
         return a JSON ``COMPLETED`` status (``.video`` is ``None``); fetch their
         media with :meth:`download`.
+
+        A job that failed at submit time is replayed here as an HTTP error
+        (400 / 413 / 422 / 500 / 503) whose ``credits_refunded`` says whether
+        the credits came back; :func:`~veniceresch.is_retryable` is ``False``
+        for it, since every poll gives the same answer.
         """
         body = _drop_none(
             {
@@ -357,6 +362,10 @@ class AsyncVideoResource:
         For models that answer the final poll with the finished file, the
         returned result already carries it on ``.video``; otherwise
         (``.video`` is ``None``) fetch the media with :meth:`download`.
+
+        A job that failed at submit time makes :meth:`retrieve` raise (see
+        there), whatever ``raise_on_failed`` says; ``exc.credits_refunded``
+        tells whether the credits came back.
         """
         deadline = time.monotonic() + timeout_s
         while True:

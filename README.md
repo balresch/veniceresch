@@ -677,6 +677,18 @@ except VeniceContentViolationError as exc:
 `VeniceConnectionError.__cause__` is the underlying `httpx` exception if
 you need to introspect it.
 
+Every `VeniceAPIError` built from a response also carries:
+
+- `exc.request_id`: Venice's ID for the request (UUIDv7, from `X-Request-Id`
+  or the body's `venice_request_id`). Log it; support asks for it.
+- `exc.inference_request_id`: set when the request reached inference.
+- `exc.credits_refunded`: `True` / `False` when the body says whether you were
+  charged (content-policy rejections, failed video jobs), else `None`.
+
+A video job that failed at submit time comes back from `video.retrieve` (and so
+from `wait_for_completion`) as an HTTP error with `credits_refunded` set, as a
+400 / 413 / 422 / 500 / 503 depending on the failure.
+
 ### Retrying
 
 The SDK never retries by itself, so your policy stays yours. Two helpers
@@ -684,8 +696,9 @@ make it easy to write one:
 
 - `veniceresch.is_retryable(exc)` is True for transport failures, 408, 429
   and 5xx, and for a content violation whose body says `retryable: true`.
-  Everything else is False: auth, balance, validation, not found, failed jobs,
-  and `wait_for_completion` deadlines (the job may still be running, so poll
+  Everything else is False: auth, balance, validation, not found, failed jobs
+  (including any error carrying `credits_refunded`, even a 5xx: the work already
+  ended), and `wait_for_completion` deadlines (the job may still be running, so poll
   again instead of resubmitting).
 - `exc.retry_after` (on every `VeniceAPIError`) holds the seconds the server
   asked you to wait, from `Retry-After`, or `None`. Any `x-ratelimit-*` /

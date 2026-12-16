@@ -31,7 +31,7 @@ from typing import Any
 
 import pytest
 
-from veniceresch import AsyncVeniceClient, VeniceGoneError, text_deltas
+from veniceresch import AsyncVeniceClient, VeniceAPIError, VeniceGoneError, text_deltas
 from veniceresch.types import (
     BillingBalanceResponse,
     BillingUsageHistoryCsvPage,
@@ -488,6 +488,18 @@ async def test_web3_challenge_bound_to_address(api_key: str) -> None:
     message = challenge.data["message"]
     assert address in message
     assert "INFERENCE" in message
+
+
+async def test_error_carries_request_id(api_key: str) -> None:
+    """A rejected request surfaces Venice's ``X-Request-Id`` on the exception (free)."""
+    async with AsyncVeniceClient(api_key=api_key) as client:
+        with pytest.raises(VeniceAPIError) as info:
+            await client.chat.create(
+                model="veniceresch-no-such-model",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+    assert 400 <= info.value.status_code < 500
+    assert info.value.request_id
 
 
 async def test_record_rate_limit_headers(api_key: str) -> None:

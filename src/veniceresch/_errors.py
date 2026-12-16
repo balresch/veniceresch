@@ -74,6 +74,16 @@ def _parse_retry_after(value: str | None, *, now: datetime | None = None) -> flo
 _RATE_LIMIT_PREFIXES = ("x-ratelimit-", "ratelimit-")
 
 
+def _header_or_body(
+    headers: httpx.Headers | None, header: str, body: dict[str, Any], key: str
+) -> str | None:
+    value = headers.get(header) if headers else None
+    if value:
+        return str(value)
+    from_body = body.get(key)
+    return from_body if isinstance(from_body, str) and from_body else None
+
+
 class VeniceAPIError(VeniceError):
     """A non-2xx response came back from Venice.
 
@@ -89,12 +99,26 @@ class VeniceAPIError(VeniceError):
             :func:`is_retryable`.
         rate_limit_headers: Any ``x-ratelimit-*`` / ``ratelimit-*`` response
             headers, raw, with lower-cased names (empty if none were sent).
+        request_id: Venice's ID for this request (a UUIDv7), from the
+            ``X-Request-Id`` header, else the body's ``venice_request_id``.
+            Quote it in support correspondence. ``None`` when neither is there.
+        inference_request_id: Venice's inference request ID, from the
+            ``X-Inference-Request-Id`` header, else the body's
+            ``inference_request_id``. Only set when the request reached
+            inference.
+        credits_refunded: The body's ``credits_refunded`` flag when present
+            (content-policy rejections, and failed video jobs replayed by
+            ``/video/retrieve``), else ``None``. When set, the work already
+            ended, so :func:`is_retryable` returns ``False``.
     """
 
     status_code: int
     error_body: dict[str, Any] | str
     retry_after: float | None
     rate_limit_headers: dict[str, str]
+    request_id: str | None
+    inference_request_id: str | None
+    credits_refunded: bool | None
 
     def __init__(
         self,
@@ -121,6 +145,13 @@ class VeniceAPIError(VeniceError):
             if headers
             else {}
         )
+        body = error_body if isinstance(error_body, dict) else {}
+        self.request_id = _header_or_body(headers, "x-request-id", body, "venice_request_id")
+        self.inference_request_id = _header_or_body(
+            headers, "x-inference-request-id", body, "inference_request_id"
+        )
+        refunded = body.get("credits_refunded")
+        self.credits_refunded = refunded if isinstance(refunded, bool) else None
 
 
 class VeniceAuthError(VeniceAPIError):
@@ -211,7 +242,8 @@ class VeniceProviderContentPolicyError(VeniceAPIError):
             response=response,
         )
         self.recommended_model = recommended_model
-        self.credits_refunded = credits_refunded
+        if credits_refunded is not None:
+            self.credits_refunded = credits_refunded
 
 
 class VenicePermissionError(VeniceAPIError):
@@ -528,7 +560,9 @@ def is_retryable(exc: BaseException) -> bool:
     and 5xx (:class:`VeniceServerError`), and a
     :class:`VeniceContentViolationError` whose body says ``retryable: true``.
     Not retryable: everything else, including auth, balance, validation and
-    not-found errors, ``wait_for_completion`` deadlines
+    not-found errors, any error whose body carries ``credits_refunded`` (the
+    work already ended: e.g. ``/video/retrieve`` replaying a job that failed at
+    submit time, even as a 5xx, gives the same answer on every poll), ``wait_for_completion`` deadlines
     (``VeniceVideoTimeoutError`` / ``VeniceAudioTimeoutError``; the job may
     still be running, so poll again rather than resubmit), failed jobs, and
     non-Venice exceptions.
@@ -543,6 +577,8 @@ def is_retryable(exc: BaseException) -> bool:
     if isinstance(exc, VeniceContentViolationError):
         return exc.retryable is True
     if isinstance(exc, VeniceAPIError):
+        if exc.credits_refunded is not None:
+            return False
         status = exc.status_code
         return status in (408, 429) or 500 <= status < 600
     return False

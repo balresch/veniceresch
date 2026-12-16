@@ -335,3 +335,99 @@ def _api(cls, status, **kw):
 )
 def test_is_retryable(exc, expected):
     assert veniceresch.is_retryable(exc) is expected
+
+
+# ---- request IDs and credits_refunded (spec 20261216) ----------------------
+
+
+def test_request_ids_from_headers_win_over_body(mock_api, sync_client):
+    mock_api.get("/models").respond(
+        500,
+        json={
+            "error": "boom",
+            "venice_request_id": "body-rid",
+            "inference_request_id": "body-irid",
+        },
+        headers={"X-Request-Id": "019ad5f2-hdr", "X-Inference-Request-Id": "019ad5f2-inf"},
+    )
+    with pytest.raises(VeniceServerError) as info:
+        sync_client.models.list()
+    assert info.value.request_id == "019ad5f2-hdr"
+    assert info.value.inference_request_id == "019ad5f2-inf"
+
+
+def test_request_ids_fall_back_to_body(make_response):
+    response = make_response.json(
+        400, {"error": "bad", "venice_request_id": "rid", "inference_request_id": "irid"}
+    )
+    with pytest.raises(VeniceValidationError) as info:
+        raise_for_response(response)
+    assert info.value.request_id == "rid"
+    assert info.value.inference_request_id == "irid"
+
+
+def test_request_ids_absent(make_response):
+    with pytest.raises(VeniceAPIError) as info:
+        raise_for_response(make_response.text(502, "<html>bad gateway</html>"))
+    exc = info.value
+    assert exc.request_id is None
+    assert exc.inference_request_id is None
+    assert exc.credits_refunded is None
+
+
+def test_error_without_response_has_no_request_ids():
+    exc = VeniceAPIError("x", status_code=0, error_body={"queue_id": "q1"})
+    assert exc.request_id is None and exc.credits_refunded is None
+
+
+@pytest.mark.parametrize("status", [400, 413, 422, 500, 503])
+async def test_video_retrieve_replayed_failure_is_not_retryable(status, mock_api, async_client):
+    """``/video/retrieve`` replays a job that failed at submit time as an HTTP
+    error carrying ``credits_refunded``. Polling again gives the same answer,
+    so even the 5xx forms must not be classified retryable."""
+    mock_api.post("/video/retrieve").respond(
+        status,
+        json={"error": "Video generation failed", "credits_refunded": True},
+        headers={"X-Request-Id": "019ad5f2-rid"},
+    )
+    with pytest.raises(VeniceAPIError) as info:
+        await async_client.video.retrieve(model="m", queue_id="q1")
+    exc = info.value
+    assert exc.status_code == status
+    assert exc.credits_refunded is True
+    assert exc.request_id == "019ad5f2-rid"
+    assert veniceresch.is_retryable(exc) is False
+
+
+def test_plain_5xx_without_credits_refunded_stays_retryable(make_response):
+    with pytest.raises(VeniceServerError) as info:
+        raise_for_response(make_response.json(503, {"error": "offline"}))
+    assert info.value.credits_refunded is None
+    assert veniceresch.is_retryable(info.value) is True
+
+
+def test_image_content_violation_exposes_credits_refunded(make_response):
+    body = {
+        "error": "blocked",
+        "suggested_prompt": "try this",
+        "retryable": False,
+        "credits_refunded": False,
+    }
+    with pytest.raises(VeniceContentViolationError) as info:
+        raise_for_response(make_response.json(422, body))
+    assert info.value.credits_refunded is False
+    assert veniceresch.is_retryable(info.value) is False
+
+
+def test_retryable_content_violation_wins_over_credits_refunded(make_response):
+    body = {"error": "x", "suggested_prompt": "p", "retryable": True, "credits_refunded": True}
+    with pytest.raises(VeniceContentViolationError) as info:
+        raise_for_response(make_response.json(422, body))
+    assert veniceresch.is_retryable(info.value) is True
+
+
+def test_provider_policy_keeps_nested_credits_refunded(make_response):
+    body = {"error": {"type": "provider_content_policy", "message": "no", "credits_refunded": True}}
+    with pytest.raises(VeniceProviderContentPolicyError) as info:
+        raise_for_response(make_response.json(422, body))
+    assert info.value.credits_refunded is True
