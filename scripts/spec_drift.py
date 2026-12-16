@@ -9,7 +9,7 @@ those where only descriptions / summaries / examples changed (listed apart,
 since upstream edits docs often and that rarely needs a code change).
 
 Exit codes: 0 = no drift, 1 = drift (summary written), 2 = error (e.g. fetch
-failed). The weekly ``spec-drift.yml`` workflow turns exit 1 into a GitHub
+failed). The daily ``spec-drift.yml`` workflow turns exit 1 into a GitHub
 issue. It never regenerates anything: run ``scripts/regen_types.sh`` yourself.
 
 Only needs PyYAML (in the dev extras) and the standard library.
@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-UPSTREAM = "https://raw.githubusercontent.com/veniceai/api-docs/main/swagger.yaml"
+UPSTREAM = "https://api.venice.ai/api/v1/swagger.yaml"
 VENDORED = Path(__file__).resolve().parent.parent / "vendor" / "venice-swagger.yaml"
 HTTP_METHODS = ("get", "post", "put", "patch", "delete")
 DOC_KEYS = {"description", "summary", "example", "examples", "x-codeSamples", "externalDocs"}

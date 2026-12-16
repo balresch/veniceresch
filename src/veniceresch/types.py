@@ -60,7 +60,7 @@ from veniceresch._generated import (
     WebSearchResponse,
 )
 from veniceresch._generated import ModelType as _VideoModelType
-from veniceresch._generated import Type101 as _ModelKind
+from veniceresch._generated import Type102 as _ModelKind
 
 # Rationale for the hand-written wrappers below:
 #

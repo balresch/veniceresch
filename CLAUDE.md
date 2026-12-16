@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A typed, async-first Python client for the Venice.ai API. Venice publishes no official Python SDK but does maintain an OpenAPI 3.0 spec at `github.com/veniceai/api-docs/blob/main/swagger.yaml` — that spec is the source of truth for types.
+A typed, async-first Python client for the Venice.ai API. Venice publishes no official Python SDK but does serve an OpenAPI 3.0 spec at `https://api.venice.ai/api/v1/swagger.yaml` (same bytes at `docs.venice.ai/swagger.yaml`; the old `github.com/veniceai/api-docs` repo went away in 2026-12) — that spec is the source of truth for types.
 
 `CHANGELOG.md` tracks what shipped per release.
 
@@ -53,7 +53,7 @@ Two distinct layers; they must stay distinct:
 
 Hand-authored wrappers in `types.py` (`ModelList`, `ChatCompletionResponse`, etc.) use `list[dict[str, Any]]` for nested collections rather than strict generated types. Pydantic validates recursively, so nesting a strict schema inside a tolerant wrapper reintroduces validation fragility. Callers who need the typed nested form parse an element explicitly: `ModelResponse.model_validate(result.data[0])`.
 
-**Public names for positional generated classes.** The generator names anonymous `anyOf` members and inline enums by position (`Constraints1`, `Pricing4`, `Type99`); those numbers can shift on a regen, so they are never exported as-is. `types.py` binds semantic aliases instead (`TextModelConstraints = Constraints1`, `ModelCapabilities = Capabilities1` (it was `Capabilities` until the 20261123 regen gave that name to the top-level HDR object, now `VideoModelCapabilities`; `VideoModelSettings = Settings`), `ModelType = Type101` (it was `Type99` until the 20261113 regen moved it, which this guard caught), `VideoModelType` = the generated `ModelType`, unions `ModelConstraints` / `ModelPricing`), and `tests/test_model_types.py` pins each alias to its field set. After `regen_types.sh`, a failure there means re-bind the alias to whichever class now has those fields, and add an alias for any new variant.
+**Public names for positional generated classes.** The generator names anonymous `anyOf` members and inline enums by position (`Constraints1`, `Pricing4`, `Type99`); those numbers can shift on a regen, so they are never exported as-is. `types.py` binds semantic aliases instead (`TextModelConstraints = Constraints1`, `ModelCapabilities = Capabilities1` (it was `Capabilities` until the 20261123 regen gave that name to the top-level HDR object, now `VideoModelCapabilities`; `VideoModelSettings = Settings`), `ModelType = Type102` (it was `Type99` until the 20261113 regen and `Type101` until the 20261216 one; this guard caught both moves), `VideoModelType` = the generated `ModelType`, unions `ModelConstraints` / `ModelPricing`), and `tests/test_model_types.py` pins each alias to its field set. After `regen_types.sh`, a failure there means re-bind the alias to whichever class now has those fields, and add an alias for any new variant.
 
 Generated response types used directly by resources (`BillingBalanceResponse`, `ResponsesResponse`, …) use `Cls.model_construct(**raw)` rather than `model_validate` — skipping strict schema validation — so missing/renamed required fields in Venice's responses won't break the client.
 
@@ -63,7 +63,7 @@ Generated response types used directly by resources (`BillingBalanceResponse`, `
 
 - One-time setup: `python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"` (`.venv/` is gitignored). Check it: `.venv/bin/python -c "import veniceresch; print(veniceresch.__file__)"` must point into `src/` (a stale non-editable copy in the venv would shadow `src/` and make pytest test an old release).
 - Regenerate types: `PATH="$PWD/.venv/bin:$PATH" bash scripts/regen_types.sh` (fetches latest swagger) or `--offline` (uses pinned `vendor/venice-swagger.yaml`). The script calls `datamodel-codegen` / `python3` from `PATH`, hence the prefix. `--base-class veniceresch._base_model.VeniceBaseModel` is already wired in.
-- Spec drift: `.venv/bin/python scripts/spec_drift.py` compares the upstream swagger with `vendor/venice-swagger.yaml` and prints a Markdown summary (structural vs doc-only changes; exit 0 = same, 1 = drift, 2 = error). `.github/workflows/spec-drift.yml` runs it every Monday and opens/updates one `spec-drift` issue; it never regenerates code.
+- Spec drift: `.venv/bin/python scripts/spec_drift.py` compares the upstream swagger with `vendor/venice-swagger.yaml` and prints a Markdown summary (structural vs doc-only changes; exit 0 = same, 1 = drift, 2 = error). `.github/workflows/spec-drift.yml` runs it daily and opens/updates one `spec-drift` issue; it never regenerates code.
 - Lint/format: `.venv/bin/ruff check .` / `.venv/bin/ruff format .`
 - Type check: `.venv/bin/mypy src/veniceresch` (strict, excludes `_generated.py`)
 - Unit tests (offline, respx-mocked): `.venv/bin/pytest` — integration tests are excluded by default via `addopts --ignore=tests/integration`. `tests/conftest.py` refuses to run when the system interpreter on this host is importing `veniceresch` from `src/` (that's the editable-system-install footgun above).

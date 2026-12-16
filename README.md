@@ -7,7 +7,7 @@ A typed, async-first Python client for the [Venice.ai](https://venice.ai) API.
 - **Venice has no official Python SDK.** `github.com/veniceai` publishes a
   CLI, docs, MCP server, and x402 client — no Python library.
 - **But they do publish an OpenAPI 3.0 spec** at
-  `github.com/veniceai/api-docs/blob/main/swagger.yaml`.
+  `https://api.venice.ai/api/v1/swagger.yaml`.
 - This project treats that spec as the source of truth for types and wraps
   it in a small hand-written `httpx` client with Venice-specific ergonomics
   (`venice_parameters`, typed errors, binary response handling, video
@@ -17,7 +17,7 @@ A typed, async-first Python client for the [Venice.ai](https://venice.ai) API.
 
 veniceresch is deliberately thin:
 
-- **Spec-generated.** Types come from Venice's own swagger. A weekly CI job
+- **Spec-generated.** Types come from Venice's own swagger. A daily CI job
   flags upstream spec drift, and a test ties every documented endpoint (49 of
   49) to a client method.
 - **Small footprint.** Native sync *and* async clients on `httpx`, three runtime
