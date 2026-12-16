@@ -8,6 +8,10 @@ run on ``security: []`` per the Venice OpenAPI spec.
 
 from __future__ import annotations
 
+import json
+
+import pytest
+
 
 async def test_list(mock_api, async_client):
     route = mock_api.get("/api_keys").respond(
@@ -145,13 +149,58 @@ async def test_rate_limits_log(mock_api, async_client):
 async def test_web3_challenge_strips_bearer(mock_api, async_client):
     route = mock_api.get("/api_keys/generate_web3_key").respond(
         200,
-        json={"success": True, "data": {"token": "challenge-jwt"}},
+        json={"success": True, "data": {"token": "challenge-jwt", "message": "Venice API key"}},
     )
-    result = await async_client.api_keys.generate_web3_key_challenge()
+    result = await async_client.api_keys.generate_web3_key_challenge(
+        address="0xabc", api_key_type="ADMIN"
+    )
     # security: [] — the default bearer MUST NOT be sent.
-    assert "Authorization" not in route.calls.last.request.headers
+    request = route.calls.last.request
+    assert "Authorization" not in request.headers
+    assert dict(request.url.params) == {"address": "0xabc", "apiKeyType": "ADMIN"}
     assert result.data is not None
     assert result.data["token"] == "challenge-jwt"
+    assert result.data["message"] == "Venice API key"
+
+
+async def test_web3_challenge_address_only_omits_key_type(mock_api, async_client):
+    route = mock_api.get("/api_keys/generate_web3_key").respond(200, json={"data": {}})
+    await async_client.api_keys.generate_web3_key_challenge(address="0xabc")
+    assert dict(route.calls.last.request.url.params) == {"address": "0xabc"}
+
+
+async def test_web3_challenge_legacy_form_warns(mock_api, async_client):
+    route = mock_api.get("/api_keys/generate_web3_key").respond(
+        200, json={"data": {"token": "legacy"}}
+    )
+    with pytest.warns(DeprecationWarning, match="2026-12-26") as record:
+        await async_client.api_keys.generate_web3_key_challenge()
+    # The warning points at the caller, not at veniceresch internals.
+    assert record[0].filename == __file__
+    assert dict(route.calls.last.request.url.params) == {}
+
+
+def test_web3_challenge_legacy_form_warns_sync(mock_api, sync_client):
+    mock_api.get("/api_keys/generate_web3_key").respond(200, json={"data": {}})
+    with pytest.warns(DeprecationWarning, match="2026-12-26") as record:
+        sync_client.api_keys.generate_web3_key_challenge()
+    assert record[0].filename == __file__
+
+
+async def test_web3_challenge_key_type_without_address_raises(mock_api, async_client):
+    route = mock_api.get("/api_keys/generate_web3_key").respond(200, json={"data": {}})
+    with pytest.raises(ValueError, match="address"):
+        await async_client.api_keys.generate_web3_key_challenge(api_key_type="ADMIN")
+    assert not route.called
+
+
+def test_web3_challenge_sync_sends_address(mock_api, sync_client):
+    route = mock_api.get("/api_keys/generate_web3_key").respond(200, json={"data": {}})
+    sync_client.api_keys.generate_web3_key_challenge(address="0xabc", api_key_type="INFERENCE")
+    assert dict(route.calls.last.request.url.params) == {
+        "address": "0xabc",
+        "apiKeyType": "INFERENCE",
+    }
 
 
 async def test_web3_sign_strips_bearer(mock_api, async_client):
@@ -248,3 +297,38 @@ async def test_web3_create_sends_access_controls(mock_api, async_client):
     assert sent["modelPrivacy"] == "PRIVATE_TEXT"
     assert sent["limitPeriod"] == "LIFETIME"
     assert "ipAllowlist" not in sent
+
+
+async def test_create_sends_safe_mode(mock_api, async_client):
+    route = mock_api.post("/api_keys").respond(200, json={"success": True, "data": {}})
+    await async_client.api_keys.create(api_key_type="INFERENCE", description="ci", safe_mode=False)
+    assert json.loads(route.calls.last.request.content)["safeMode"] is False
+
+
+def test_create_omits_unset_safe_mode(mock_api, sync_client):
+    route = mock_api.post("/api_keys").respond(200, json={"success": True, "data": {}})
+    sync_client.api_keys.create(api_key_type="INFERENCE", description="ci")
+    assert "safeMode" not in json.loads(route.calls.last.request.content)
+
+
+def test_sync_create_sends_safe_mode(mock_api, sync_client):
+    route = mock_api.post("/api_keys").respond(200, json={"success": True, "data": {}})
+    sync_client.api_keys.create(api_key_type="INFERENCE", description="ci", safe_mode=True)
+    assert json.loads(route.calls.last.request.content)["safeMode"] is True
+
+
+async def test_web3_create_sends_safe_mode(mock_api, async_client, sync_client):
+    route = mock_api.post("/api_keys/generate_web3_key").respond(
+        200, json={"success": True, "data": {}}
+    )
+    kwargs = {
+        "api_key_type": "INFERENCE",
+        "address": "0xabc",
+        "signature": "0xsig",
+        "token": "tok",
+        "safe_mode": True,
+    }
+    await async_client.api_keys.generate_web3_key(**kwargs)
+    assert json.loads(route.calls.last.request.content)["safeMode"] is True
+    sync_client.api_keys.generate_web3_key(**kwargs)
+    assert json.loads(route.calls.last.request.content)["safeMode"] is True

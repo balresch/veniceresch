@@ -487,9 +487,10 @@ class AsyncImageResource:
     ) -> ImageBytes:
         """Edit an image with a text prompt. Returns :class:`~veniceresch.types.ImageBytes`.
 
-        ``safe_mode`` defaults to **true** on Venice's side, so NSFW output comes
-        back blurred unless you pass ``safe_mode=False``; check
-        ``result.metadata.is_blurred``. With ``enhance_prompt=True`` the
+        When ``safe_mode`` is omitted, the API key's ``safeMode`` setting
+        decides whether NSFW output comes back blurred (older keys blur, keys
+        created since Venice added the setting don't); pass ``True`` / ``False``
+        to override it, and check ``result.metadata.is_blurred``. With ``enhance_prompt=True`` the
         rewritten prompt is on ``result.metadata.enhanced_prompt``. Fields not
         named here can still be passed through ``**extra``.
         """

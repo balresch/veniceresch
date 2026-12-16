@@ -471,6 +471,25 @@ async def test_audio_queue_direct_bytes_completion(paid: str) -> None:
             assert len(result.audio) > 100
 
 
+async def test_web3_challenge_bound_to_address(api_key: str) -> None:
+    """The wallet challenge with ``address`` carries a readable message (free, anonymous).
+
+    Venice stops accepting the legacy no-address token on 2026-12-26; this
+    checks the replacement flow answers with a message naming the wallet and
+    key type. Nothing is signed or minted.
+    """
+    address = "0x000000000000000000000000000000000000dEaD"
+    async with AsyncVeniceClient(api_key=api_key) as client:
+        challenge = await client.api_keys.generate_web3_key_challenge(
+            address=address, api_key_type="INFERENCE"
+        )
+    assert challenge.data is not None
+    assert challenge.data["token"]
+    message = challenge.data["message"]
+    assert address in message
+    assert "INFERENCE" in message
+
+
 async def test_record_rate_limit_headers(api_key: str) -> None:
     """Records which rate-limit headers Venice actually sends (BACKLOG #22).
 

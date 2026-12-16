@@ -182,7 +182,7 @@ edited = await client.image.edit(
     image=Path("cat.png"),
     prompt="make it blue",
     model="flux-edit",
-    safe_mode=False,  # Venice defaults to True: NSFW output comes back blurred
+    safe_mode=False,  # omitted = the API key's safeMode decides whether NSFW is blurred
 )
 
 # Multi-edit (max image count is per model: capabilities.maxInputImages)
@@ -526,6 +526,7 @@ await client.api_keys.create(
     limit_period="MONTH",  # EPOCH (daily, default) | MONTH | LIFETIME
     model_privacy="PRIVATE_ONLY",  # ALL | PRIVATE_TEXT | PRIVATE_ONLY
     ip_allowlist=["203.0.113.7", "10.0.0.0/8"],
+    safe_mode=True,  # blur adult images by default; new keys default to False
 )
 await client.api_keys.update(id="k1", ip_allowlist=[])  # [] clears the allowlist
 
@@ -535,20 +536,28 @@ exceedances = await client.api_keys.rate_limits_log()
 
 The `/api_keys/generate_web3_key` endpoints mint a key from a wallet
 signature instead of an admin token; they skip the default `Authorization`
-header automatically. Bring your own signer:
+header automatically. Venice returns a readable message bound to your wallet
+and key type; sign that with `personal_sign`, using your own signer:
 
 ```python
-challenge = await client.api_keys.generate_web3_key_challenge()
-signature = my_wallet.sign(challenge.data["token"])  # your signing code
+challenge = await client.api_keys.generate_web3_key_challenge(
+    address="0x...",
+    api_key_type="INFERENCE",  # or "ADMIN"
+)
+signature = my_wallet.personal_sign(challenge.data["message"])  # your signing code
 
 minted = await client.api_keys.generate_web3_key(
-    api_key_type="INFERENCE",
+    api_key_type="INFERENCE",  # must match the signed message
     address="0x...",
     signature=signature,
     token=challenge.data["token"],
 )
 print(minted.data["apiKey"])
 ```
+
+Calling `generate_web3_key_challenge()` without `address=` still works but
+returns Venice's legacy token, which stops being accepted on 2026-12-26; it
+emits a `DeprecationWarning`.
 
 ## x402 (wallet-paid credit)
 

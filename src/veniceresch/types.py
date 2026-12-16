@@ -817,9 +817,12 @@ class ApiKeyRateLimitLogsResponse(VeniceBaseModel):
 class Web3KeyChallengeResponse(VeniceBaseModel):
     """Response from ``GET /api_keys/generate_web3_key``.
 
-    ``data.token`` is the challenge to sign with the wallet's private key
-    and pass back to
+    ``data["message"]`` (present when the challenge was requested with an
+    ``address``) is what the wallet signs with ``personal_sign``;
+    ``data["token"]`` goes back unchanged to
     :meth:`~veniceresch.resources.api_keys.AsyncApiKeysResource.generate_web3_key`.
+    A legacy challenge (no ``address``) has only ``token``, which is signed
+    itself; Venice stops accepting those on 2026-12-26.
     """
 
     data: dict[str, Any] | None = None
