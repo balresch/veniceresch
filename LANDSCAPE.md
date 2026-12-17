@@ -1,6 +1,7 @@
 # Python SDK landscape for Venice.ai
 
-Snapshot taken **2026-11-15** (veniceresch 0.9.0). The purpose is to decide what
+Snapshot taken **2026-11-15** (veniceresch 0.9.0), refreshed **2026-12-16**
+(0.11.0 → 0.12.0); see [What changed by 2026-12-16](#what-changed-by-2026-12-16). The purpose is to decide what
 veniceresch is *for* next to the other Python SDKs, which gaps are worth
 closing, and which strengths to build on. Re-run the commands under
 [Refreshing this snapshot](#refreshing-this-snapshot) before relying on numbers
@@ -30,7 +31,63 @@ There's no hard evidence of external users:
 Known internal consumer: lewdresch (production, imports from the host's system
 Python; see CLAUDE.md and GH #18).
 
+## What changed by 2026-12-16
+
+| | veniceresch | venice-py | venice-sdk | pyvenice |
+|---|---|---|---|---|
+| Latest on PyPI | 0.11.0 (11-24) | 2.17.0 (12-08) | 0.3.3 (0.3.4 tagged 12-14, not published) | 0.3.1 (2025-07) |
+| Commits, 30 days | 6 | 75 | 1 | 0 |
+| Stars / forks | 1 / 0 | 16 / 9 | 4 / 1 | 2 / 0 |
+| Downloads, last month | 421 (was 215; mostly release-day spikes) | 879 + 270 on `venice-ai` | 51 | 32 |
+
+- **Venice's spec repo is gone.** `github.com/veniceai/api-docs` has
+  returned 404 since sometime after 2026-12-15 02:27Z, probably made private
+  (the docs still link to its notebooks). The spec is still served at
+  `https://api.venice.ai/api/v1/swagger.yaml` (also `docs.venice.ai/swagger.yaml`,
+  which `llms.txt` names). 0.12.0 switched to it.
+- **venice-py has its own spec-drift detection, and the first snapshot missed
+  it.** `tools/api_drift.py` + `api-drift.yml` have run **daily** since
+  2026-10-20, sorting changes into "needs SDK work / review / no change".
+  Its models are still hand-written, not generated.
+- **venice-py was faster this cycle.** It shipped five releases since
+  2.11.0: spec 20261113 / video drafts (2.12), E2EE fixes (2.13), typed TEE
+  errors (2.14), HDR (2.15, the same day as our 0.11.0), the address-bound
+  wallet challenge (2.16, 11-29) and `safeMode` / `web_search_provider` (2.17,
+  12-08). We only caught the wallet change while reading a field diff, with
+  ten days left before Venice's 2026-12-26 cutoff. Outside the swagger it
+  still wraps only `/tee/attestation` and `/tee/signature`.
+- **No new Python SDK.** Only plugins and apps turned up. (PyPI `venice`
+  0.0.0, 2026-12-12, is an unrelated placeholder.)
+- **Venice's own tooling is not Python.** `venice-cli`, `venice-mcp-server`
+  and `x402-client` are TypeScript. `skills` is prompt files (it syncs daily
+  from the spec and tells Python users to use the OpenAI SDK).
+  `venice-hermes-plugin` is Python with its own urllib calls. None of them
+  vendors the spec. `llms.txt` points Python users to "any OpenAI SDK" and
+  lists only a community PHP SDK, so for most Python users **the real default
+  is the `openai` package pointed at Venice**, not venice-py.
+- **Showcase:** veniceresch is still listed, but the entry hasn't changed since
+  2026-05-28 (BACKLOG #27's PR is still open).
+- **Users:** still no visible dependents. macOS downloads continued (10 on
+  11-26), so the outside user is probably still there. Keep the
+  no-breaking-changes-before-1.0 rule.
+
+### Decisions (2026-12-16)
+
+- **The positioning holds; drift detection no longer sets us apart.** Our
+  reasons to exist are now: types generated from the spec plus the
+  coverage test that ties every path to a method, thin and predictable, a
+  native sync client, wire correctness (typed errors, request IDs,
+  dual-shape bodies), and Python 3.10. Against the OpenAI SDK, the pitch is
+  the Venice-only endpoints and typed Venice errors.
+- **Speed on spec changes matters most, not breadth.** Run drift daily
+  (done) and make the summary show *what* changed and any dated deadline
+  (BACKLOG #28). A spec sync is a small, low-risk release, so ship one
+  promptly when the spec moves.
+- Unchanged: no CLI, no built-in retries, no wallet signer, no TEE.
+
 ## The other Python SDKs
+
+*(Snapshot of 2026-11-15; see the section above for what changed since.)*
 
 Found via the showcase (`veniceai/builtinvenice`, `content/projects/*.yaml`,
 96 entries; Python SDKs filtered by tags/description) plus PyPI name probes.
@@ -63,6 +120,8 @@ A large, fast-moving project. Beyond the API surface it ships:
 - a CLI (`venice-py ...`) covering chat, image, audio, video, models, account;
 - x402 wallet auth and **signing** (EVM and Solana), including one-call
   top-ups (`top_up_with`, `top_up_with_solana`);
+- spec-drift detection against the live swagger, run daily (found in the
+  2026-12-16 refresh; it has run since 2026-10-20);
 - TEE / end-to-end encryption with attestation verification, including full
   client-side TDX verification. It uses endpoints that are **not** in the
   public swagger, so it sits outside veniceresch's "49 of 49 paths";
@@ -92,7 +151,8 @@ TEE) would mean chasing a much better-resourced project.
 
 veniceresch's reasons to exist, which are also its strengths to build on:
 
-1. **Spec-generated and drift-guarded.** Types come from Venice's own swagger,
+1. **Spec-generated and drift-guarded.** (Drift detection alone isn't
+   unique: venice-py has it too, see 2026-12-16.) Types come from Venice's own swagger,
    regeneration is scripted, and positional generated names are guarded by
    tests (`tests/test_model_types.py`). This makes it fast to follow spec
    changes (the 20261108 sync) and makes "covers the documented API" checkable.

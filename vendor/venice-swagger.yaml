@@ -5,7 +5,7 @@ info:
   description: The Venice.ai API.
   termsOfService: https://venice.ai/legal/tos
   title: Venice.ai API
-  version: "20261123.233634"
+  version: "20261216.001322"
   x-guidance: >-
     Venice.ai is an OpenAI-compatible inference API supporting text, image,
     audio, and video generation.
@@ -220,6 +220,17 @@ components:
         error:
           type: string
           description: A description of the error
+        inference_request_id:
+          type: string
+          description: Venice's canonical inference request ID, a UUIDv7. Matches the
+            X-Inference-Request-Id header and is present only when the request
+            recorded an inference request. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        venice_request_id:
+          type: string
+          description: Venice's transport ID for this request, a UUIDv7. Matches the
+            X-Request-Id header. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
       required:
         - error
     DetailedError:
@@ -237,6 +248,17 @@ components:
         error:
           type: string
           description: A description of the error
+        inference_request_id:
+          type: string
+          description: Venice's canonical inference request ID, a UUIDv7. Matches the
+            X-Inference-Request-Id header and is present only when the request
+            recorded an inference request. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        venice_request_id:
+          type: string
+          description: Venice's transport ID for this request, a UUIDv7. Matches the
+            X-Request-Id header. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
       required:
         - error
     ApiKeyIpRestrictedError:
@@ -258,6 +280,22 @@ components:
         error:
           type: string
           description: A description of the error
+        inference_request_id:
+          type: string
+          description: Venice's canonical inference request ID, a UUIDv7. Matches the
+            X-Inference-Request-Id header and is present only when the request
+            recorded an inference request. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        venice_request_id:
+          type: string
+          description: Venice's transport ID for this request, a UUIDv7. Matches the
+            X-Request-Id header. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        retryable:
+          type: boolean
+          description: When false, the request hit a hard content-policy block and
+            retrying the same request will not succeed.
+          example: false
         suggested_prompt:
           type: string
           description: An optional provider-suggested replacement prompt that complies
@@ -272,6 +310,25 @@ components:
         error:
           type: string
           description: A description of the error
+        inference_request_id:
+          type: string
+          description: Venice's canonical inference request ID, a UUIDv7. Matches the
+            X-Inference-Request-Id header and is present only when the request
+            recorded an inference request. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        venice_request_id:
+          type: string
+          description: Venice's transport ID for this request, a UUIDv7. Matches the
+            X-Request-Id header. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        retryable:
+          type: boolean
+          description: "Present on every content-policy rejection: whether retrying the
+            same request may succeed. True when the selected model's provider
+            moderation is nondeterministic; false when the same request would be
+            rejected again. Absent on other 422 errors, such as an input image
+            that exceeds the pixel limit."
+          example: true
         suggested_prompt:
           type: string
           description: An optional provider-suggested replacement prompt that complies
@@ -282,13 +339,12 @@ components:
           description: A model ID that can be used as an alternative when a recommendation
             is available.
           example: chroma
-        retryable:
+        credits_refunded:
           type: boolean
-          description: "Present on every content-policy rejection: whether retrying the
-            same request may succeed. True when the selected model's provider
-            moderation is nondeterministic; false when the same request would be
-            rejected again. Absent on other 422 errors, such as an input image
-            that exceeds the pixel limit."
+          description: "Present on every content-policy rejection: whether the request
+            ended without a charge. False when the image was generated and then
+            rejected by moderation, which is charged. Absent on other 422
+            errors."
           example: true
       required:
         - error
@@ -326,6 +382,30 @@ components:
             - credits_refunded
       required:
         - error
+    VideoTaskFailedError:
+      type: object
+      properties:
+        error:
+          type: string
+          description: A description of the error
+        inference_request_id:
+          type: string
+          description: Venice's canonical inference request ID, a UUIDv7. Matches the
+            X-Inference-Request-Id header and is present only when the request
+            recorded an inference request. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        venice_request_id:
+          type: string
+          description: Venice's transport ID for this request, a UUIDv7. Matches the
+            X-Request-Id header. Quote it in support correspondence.
+          example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
+        credits_refunded:
+          type: boolean
+          description: Whether the credits for the video were refunded.
+          example: true
+      required:
+        - error
+        - credits_refunded
     PayloadTooLargeError:
       type: object
       properties:
@@ -1682,6 +1762,19 @@ components:
                 first chunk of a streaming result, or in the non streaming
                 response.
               example: off
+            web_search_provider:
+              type: string
+              enum:
+                - brave
+                - exa
+              description: Search provider for Venice web search, used whenever web search
+                runs for this request. "exa" uses Exa with Zero Data Retention
+                (ZDR). "brave" uses Brave Search with Zero Data Retention (ZDR).
+                Defaults to "exa". A request that leaves it unset may search
+                with "brave" instead, for example when Exa is unavailable; an
+                explicit "exa" never falls back to "brave". Also available to
+                use as a model feature suffix.
+              example: exa
             enable_web_scraping:
               type: boolean
               default: false
@@ -2385,7 +2478,53 @@ components:
                       - type
                       - call_id
                       - output
-                    title: Function Call Output
+                    title: Paired Function Call Output
+                  - type: object
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - function_call_output
+                      id:
+                        type: string
+                        nullable: true
+                      call_id:
+                        nullable: true
+                        description: The matching function call ID. When omitted or null, the output is
+                          retained as attributed user context on translated
+                          routes.
+                      name:
+                        type: string
+                        nullable: true
+                      namespace:
+                        type: string
+                        nullable: true
+                      output:
+                        anyOf:
+                          - type: string
+                          - type: array
+                            items:
+                              nullable: true
+                          - type: object
+                            additionalProperties:
+                              nullable: true
+                          - type: number
+                          - type: boolean
+                          - nullable: true
+                            title: "null"
+                          - nullable: true
+                            title: "null"
+                      status:
+                        type: string
+                        nullable: true
+                        enum:
+                          - completed
+                          - in_progress
+                          - incomplete
+                    required:
+                      - type
+                      - output
+                    title: Unpaired Function Call Output
                   - type: object
                     properties:
                       type:
@@ -3734,12 +3873,12 @@ components:
           example: 3
         safe_mode:
           type: boolean
-          default: true
-          description: Whether to blur images classified as adult content. Defaults to
-            true. Set to false to receive unblurred output. No Pro subscription
-            is required, and the mature filter setting in the Venice app does
-            not affect this. The x-venice-is-blurred response header reports
-            whether the returned image was blurred.
+          description: Whether to blur images classified as adult content. When omitted,
+            the API key's `safeMode` setting decides (see /api_keys); requests
+            without an API key blur. Set to false to receive unblurred output.
+            No Pro subscription is required, and the mature filter setting in
+            the Venice app does not affect this. The x-venice-is-blurred
+            response header reports whether the returned image was blurred.
           example: false
         seed:
           type: integer
@@ -3894,12 +4033,13 @@ components:
             - low
             - auto
           default: auto
-          description: Controls blurring of images classified as adult content. auto (the
-            default, also used when null) blurs them; low returns unblurred
-            output. This is the OpenAI-compatible equivalent of safe_mode on
-            /image/generate. No Pro subscription is required, and the mature
-            filter setting in the Venice app does not affect this. The
-            x-venice-is-blurred response header reports whether the returned
+          description: Controls blurring of images classified as adult content. low
+            returns unblurred output. auto (the default, also used when null)
+            follows the API key's `safeMode` setting (see /api_keys); requests
+            without an API key blur. This is the OpenAI-compatible equivalent of
+            safe_mode on /image/generate. No Pro subscription is required, and
+            the mature filter setting in the Venice app does not affect this.
+            The x-venice-is-blurred response header reports whether the returned
             image was blurred.
           example: auto
         n:
@@ -4090,7 +4230,7 @@ components:
               format: uri
           description: The image to edit. Can be either a file upload, a base64-encoded
             string, or a URL starting with http:// or https://. Image dimensions
-            must be at least 65536 pixels and must not exceed 33177600 pixels.
+            must be at least 16384 pixels and must not exceed 33177600 pixels.
             File size must be less than 25MB.
         model:
           type: string
@@ -4125,12 +4265,12 @@ components:
           example: Change the color of the sky to a sunrise
         safe_mode:
           type: boolean
-          default: true
-          description: Whether to blur images classified as adult content. Defaults to
-            true. Set to false to receive unblurred output. No Pro subscription
-            is required, and the mature filter setting in the Venice app does
-            not affect this. The x-venice-is-blurred response header reports
-            whether the returned image was blurred.
+          description: Whether to blur images classified as adult content. When omitted,
+            the API key's `safeMode` setting decides (see /api_keys); requests
+            without an API key blur. Set to false to receive unblurred output.
+            No Pro subscription is required, and the mature filter setting in
+            the Venice app does not affect this. The x-venice-is-blurred
+            response header reports whether the returned image was blurred.
           example: false
         transparent_background:
           type: boolean
@@ -4147,8 +4287,8 @@ components:
       additionalProperties: false
       description: Edit an image based on the supplied prompt.
       example:
-        prompt: Colorize
-        image: iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAAIGNIUk0A...
+        prompt: Turn the scene into a snowy winter evening
+        image: https://venice.ai/samples/gpt-image-2-6-flare/hero.webp
     MultiEditImageRequest:
       type: object
       properties:
@@ -4209,7 +4349,7 @@ components:
             /api/v1/models. The first image is treated as the base image, and
             the remaining images are used as edit layers/masks. Each image can
             be a base64-encoded string or a URL starting with http:// or
-            https://. Image dimensions must be at least 65536 pixels and must
+            https://. Image dimensions must be at least 16384 pixels and must
             not exceed 33177600 pixels. File size must be less than 25MB.
         quality:
           type: string
@@ -4231,12 +4371,12 @@ components:
           example: 1K
         safe_mode:
           type: boolean
-          default: true
-          description: Whether to blur images classified as adult content. Defaults to
-            true. Set to false to receive unblurred output. No Pro subscription
-            is required, and the mature filter setting in the Venice app does
-            not affect this. The x-venice-is-blurred response header reports
-            whether the returned image was blurred.
+          description: Whether to blur images classified as adult content. When omitted,
+            the API key's `safeMode` setting decides (see /api_keys); requests
+            without an API key blur. Set to false to receive unblurred output.
+            No Pro subscription is required, and the mature filter setting in
+            the Venice app does not affect this. The x-venice-is-blurred
+            response header reports whether the returned image was blurred.
           example: false
         disable_prompt_optimization_thinking:
           type: boolean
@@ -4344,12 +4484,12 @@ components:
           example: 1K
         safe_mode:
           type: boolean
-          default: true
-          description: Whether to blur images classified as adult content. Defaults to
-            true. Set to false to receive unblurred output. No Pro subscription
-            is required, and the mature filter setting in the Venice app does
-            not affect this. The x-venice-is-blurred response header reports
-            whether the returned image was blurred.
+          description: Whether to blur images classified as adult content. When omitted,
+            the API key's `safeMode` setting decides (see /api_keys); requests
+            without an API key blur. Set to false to receive unblurred output.
+            No Pro subscription is required, and the mature filter setting in
+            the Venice app does not affect this. The x-venice-is-blurred
+            response header reports whether the returned image was blurred.
           example: false
         disable_prompt_optimization_thinking:
           type: boolean
@@ -4975,16 +5115,16 @@ components:
         prompt:
           type: string
           minLength: 1
-          maxLength: 32000
+          maxLength: 52000
           description: The prompt to use for video generation. Required for most models;
             optional for H3 Max Multi-Angle. The maximum length varies by model
-            (default 2500 characters, up to 32000 for some models).
+            (default 2500 characters, up to 52000 for some models).
           example: Commerce being conducted in the city of Venice, Italy.
         negative_prompt:
           type: string
-          maxLength: 32000
+          maxLength: 52000
           description: Optional negative prompt. The maximum length varies by model
-            (default 2500 characters, up to 32000 for some models).
+            (default 2500 characters, up to 52000 for some models).
           example: low resolution, error, worst quality, low quality, defects
         duration:
           type: string
@@ -5019,6 +5159,22 @@ components:
             - 28s
             - 29s
             - 30s
+            - 31s
+            - 32s
+            - 33s
+            - 34s
+            - 35s
+            - 36s
+            - 37s
+            - 38s
+            - 39s
+            - 40s
+            - 41s
+            - 42s
+            - 43s
+            - 44s
+            - 45s
+            - 60s
             - "-1"
             - 1 gen
             - auto
@@ -5286,8 +5442,8 @@ components:
           type: array
           items:
             type: string
-          maxItems: 30
-          description: For models with reference image support, up to 30 images for
+          maxItems: 50
+          description: For models with reference image support, up to 50 images for
             character/style consistency. Each must be a URL or data URL.
           example:
             - data:image/png;base64,iVBORw0K...
@@ -5307,9 +5463,20 @@ components:
                 description: Whether the image shows a subject or a background. Used by PixVerse
                   C1 reference-to-video; defaults to subject.
               ref_name:
-                type: string
-                description: The name the prompt uses for the image. Used by PixVerse C1
-                  reference-to-video; defaults to Image1, Image2 and so on.
+                anyOf:
+                  - type: string
+                    enum:
+                      - ""
+                  - type: string
+                    maxLength: 64
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
+                description: The single-token name the prompt uses for the image, up to 64
+                  letters, digits, underscores or hyphens. Explicit names must
+                  be unique within image_references after canonicalizing
+                  reserved names (for example, image1 and Image1 collide; empty
+                  names count as omitted, and custom names like hero and Hero
+                  remain distinct). Used by PixVerse C1 reference-to-video;
+                  defaults to Image1, Image2 and so on.
               audio_url:
                 type: string
                 description: The voice of the person or character in this image, on models whose
@@ -5317,8 +5484,8 @@ components:
                   MP3, as a URL or data URL.
             required:
               - image_url
-          maxItems: 30
-          description: For models with reference image support, up to 30 reference images
+          maxItems: 50
+          description: For models with reference image support, up to 50 reference images
             given as objects instead of plain URLs, so each one can have a type,
             a name in the prompt or its own voice. Wan 2.7 reference-to-video
             takes at most 5 reference images and videos combined.
@@ -5360,8 +5527,18 @@ components:
                 type: string
                 description: The reference clip. Must be a URL or data URL.
               ref_name:
-                type: string
-                description: An optional label for the reference.
+                anyOf:
+                  - type: string
+                    enum:
+                      - ""
+                  - type: string
+                    maxLength: 64
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
+                description: An optional single-token label of up to 64 letters, digits,
+                  underscores or hyphens. Explicit names must be unique within
+                  video_references after canonicalizing reserved names (for
+                  example, video1 and Video1 collide; empty names count as
+                  omitted, and custom names like clip and Clip remain distinct).
               audio_url:
                 type: string
                 description: The voice of the person or character in this clip. WAV or MP3, as a
@@ -5444,14 +5621,14 @@ components:
           type: boolean
           description: Seedance 2.5 only (models with supportsDraftMode). Generate a fast
             480p draft. The response includes draft_task_id; upgrade it to 1080p
-            within 7 days by sending draft_task_id.
+            or 4k within 14 days by sending draft_task_id.
           example: false
         draft_task_id:
           type: string
           format: uuid
-          description: Seedance 2.5 only. queue_id of your own draft to upgrade to 1080p.
-            Duration, aspect ratio and audio follow the draft; media inputs are
-            ignored. Cannot be combined with draft.
+          description: Seedance 2.5 only. queue_id of your own draft to upgrade to 1080p
+            or 4k. Duration, aspect ratio and audio follow the draft; media
+            inputs are ignored. Cannot be combined with draft.
           example: 123e4567-e89b-12d3-a456-426614174000
       required:
         - model
@@ -5498,6 +5675,22 @@ components:
             - 28s
             - 29s
             - 30s
+            - 31s
+            - 32s
+            - 33s
+            - 34s
+            - 35s
+            - 36s
+            - 37s
+            - 38s
+            - 39s
+            - 40s
+            - 41s
+            - 42s
+            - 43s
+            - 44s
+            - 45s
+            - 60s
             - "-1"
             - 1 gen
             - auto
@@ -5614,18 +5807,26 @@ components:
             is auto, the quote reads this image the same way queue billing does.
             Must be an http(s) URL or a data URL.
           example: data:image/png;base64,iVBORw0K...
+        input_duration:
+          type: number
+          minimum: 0
+          maximum: 30
+          description: For PixVerse V6 R2V, send the longest reference video length in
+            seconds (greater than 0, up to 15). Billing rounds it up to whole
+            seconds. If omitted, the quote uses reference_video_total_duration,
+            which can overestimate the charge for two clips. For Seedance 2.5
+            Edit, send the edited clip length instead.
+          example: 5
         reference_video_total_duration:
           type: number
           minimum: 0
-          description: For R2V models (e.g. Seedance 2.0 / 2.5 R2V), the aggregate
-            duration in seconds of all reference videos to include in the quote
-            (max 150s; per-clip and family caps vary by model). When provided,
-            the quote reflects the BytePlus 'input with video' rate tier and the
-            (input+output)×pixels token formula. Required when quoting Seedance
-            source-matched duration (`-1`/`auto`) or aspect ratio
-            (`adaptive`/`auto`). When omitted for ordinary fixed-duration
-            quotes, the quote returns the no-reference baseline.
-          example: 5
+          description: Total reference video length in seconds (max 150s; model limits
+            vary). PixVerse V6 R2V accepts up to 15s combined. For two 5s clips,
+            send 10 here and 5 in `input_duration`. Seedance uses the total for
+            its input-with-video rate and (input+output)×pixels formula.
+            Required for Seedance source-matched duration (`-1`/`auto`) or
+            aspect ratio (`adaptive`/`auto`).
+          example: 10
         draft:
           type: boolean
           description: Seedance 2.5 only. Quote a 480p draft.
@@ -5633,7 +5834,7 @@ components:
         draft_task_id:
           type: string
           format: uuid
-          description: Seedance 2.5 only. Quote the 1080p HD upgrade of your own draft.
+          description: Seedance 2.5 only. Quote the 1080p or 4k upgrade of your own draft.
             Requires authentication.
           example: 123e4567-e89b-12d3-a456-426614174000
       required:
@@ -7025,6 +7226,12 @@ components:
                         /video/queue takes an `audio_url` on each
                         `image_references` and `video_references` entry.
                       example: false
+                    reference_video_plus_output_max_seconds:
+                      type: number
+                      description: The most seconds the reference videos and the output may last
+                        together. POST /video/queue rejects a longer request
+                        with HTTP 422 before charging.
+                      example: 30
                     prompt_character_limit:
                       type: number
                       description: The maximum supported prompt length for this video model. If not
@@ -8342,6 +8549,50 @@ paths:
         "200":
           description: OK
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -8793,6 +9044,14 @@ paths:
                           - on
                         description: Did the request enable web search?
                         example: auto
+                      web_search_provider:
+                        type: string
+                        enum:
+                          - brave
+                          - exa
+                        description: Which web search provider did the request select? Absent when the
+                          request left the choice to Venice.
+                        example: exa
                       enable_web_citations:
                         type: boolean
                         description: Did the request enable web citations?
@@ -8966,6 +9225,7 @@ paths:
                     return_search_results_as_documents: false
                     web_search_citations: []
                     enable_web_search: auto
+                    web_search_provider: brave
                     enable_web_scraping: false
                     enable_web_citations: true
                     strip_thinking_response: true
@@ -9136,6 +9396,50 @@ paths:
         "200":
           description: Successful response
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -9640,28 +9944,47 @@ paths:
               schema:
                 minimum: 1
                 type: integer
-            x-venice-model-deprecation-warning:
-              description: A warning that the model is scheduled for deprecation
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
               required: false
               schema:
+                example: "@1796083200"
                 type: string
-            x-venice-model-deprecation-date:
-              description: The date the model is scheduled for deprecation
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
               required: false
               schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
                 type: string
-                format: date-time
             x-venice-deprecated:
-              description: Present and set to "true" when the model is deprecated. Absent
-                otherwise.
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
               required: false
               schema:
                 type: string
                 enum:
                   - "true"
             x-venice-deprecated-replacement:
-              description: Public API model ID clients should migrate to. Only present when a
-                replacement is published.
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
               required: false
               schema:
                 type: string
@@ -9902,28 +10225,47 @@ paths:
               required: false
               schema:
                 type: boolean
-            x-venice-model-deprecation-warning:
-              description: A warning that the model is scheduled for deprecation
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
               required: false
               schema:
+                example: "@1796083200"
                 type: string
-            x-venice-model-deprecation-date:
-              description: The date the model is scheduled for deprecation
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
               required: false
               schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
                 type: string
-                format: date-time
             x-venice-deprecated:
-              description: Present and set to "true" when the model is deprecated. Absent
-                otherwise.
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
               required: false
               schema:
                 type: string
                 enum:
                   - "true"
             x-venice-deprecated-replacement:
-              description: Public API model ID clients should migrate to. Only present when a
-                replacement is published.
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
               required: false
               schema:
                 type: string
@@ -10296,16 +10638,18 @@ paths:
                         - wan-2-7-pro-edit
                         - flux-2-max-edit
                         - flux-3-image-edit
+                        - flux-3-1-image-edit
+                        - flux-3-1-image-fast-edit
                         - gpt-image-2-5-flare-edit
                         - gpt-image-2-5-sunburst-edit
                         - gpt-image-2-6-sunburst-edit
                         - gpt-image-2-6-flare-edit
                         - gpt-image-2-edit
-                        - gpt-image-1-5-edit
                         - ideogram-v4-5-edit
                         - ideogram-v4-6-edit
                         - nano-banana-2-edit
                         - nano-banana-2-1-edit
+                        - nano-banana-3-edit
                         - nano-banana-pro-edit
                         - nano-banana-2-lite-edit
                         - luma-uni-1-edit
@@ -10342,16 +10686,18 @@ paths:
                         - wan-2-7-pro-edit
                         - flux-2-max-edit
                         - flux-3-image-edit
+                        - flux-3-1-image-edit
+                        - flux-3-1-image-fast-edit
                         - gpt-image-2-5-flare-edit
                         - gpt-image-2-5-sunburst-edit
                         - gpt-image-2-6-sunburst-edit
                         - gpt-image-2-6-flare-edit
                         - gpt-image-2-edit
-                        - gpt-image-1-5-edit
                         - ideogram-v4-5-edit
                         - ideogram-v4-6-edit
                         - nano-banana-2-edit
                         - nano-banana-2-1-edit
+                        - nano-banana-3-edit
                         - nano-banana-pro-edit
                         - nano-banana-2-lite-edit
                         - luma-uni-1-edit
@@ -10409,28 +10755,47 @@ paths:
               required: false
               schema:
                 type: string
-            x-venice-model-deprecation-warning:
-              description: A warning that the model is scheduled for deprecation
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
               required: false
               schema:
+                example: "@1796083200"
                 type: string
-            x-venice-model-deprecation-date:
-              description: The date the model is scheduled for deprecation
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
               required: false
               schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
                 type: string
-                format: date-time
             x-venice-deprecated:
-              description: Present and set to "true" when the model is deprecated. Absent
-                otherwise.
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
               required: false
               schema:
                 type: string
                 enum:
                   - "true"
             x-venice-deprecated-replacement:
-              description: Public API model ID clients should migrate to. Only present when a
-                replacement is published.
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
               required: false
               schema:
                 type: string
@@ -10517,6 +10882,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StandardError"
+        "422":
+          description: The request violates the content policy of Venice.ai or the model
+            provider, or an input image exceeds the pixel limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageContentViolationError"
         "429":
           description: Rate limit exceeded
           content:
@@ -10554,6 +10926,10 @@ paths:
           - Raw base64 string: `"iVBORw0KGgoAAAANSUhEUgAA..."`
           - Data URL: `"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA..."`
           - HTTP/HTTPS URL: `"https://example.com/image.png"`
+
+        The whole request must stay under 32 MiB. Larger requests are rejected
+        with an HTTP 413 before they reach the API.
+
 
         For models with resolution tiers that require explicit dimensions, omit
         `aspect_ratio` or set it to `auto` to infer the closest supported aspect
@@ -10594,18 +10970,22 @@ paths:
                         - wan-2-7-pro-edit
                         - flux-2-max-edit
                         - flux-3-image-edit
+                        - flux-3-1-image-edit
+                        - flux-3-1-image-fast-edit
                         - gpt-image-2-5-flare-edit
                         - gpt-image-2-5-sunburst-edit
                         - gpt-image-2-6-sunburst-edit
                         - gpt-image-2-6-flare-edit
                         - gpt-image-2-edit
-                        - gpt-image-1-5-edit
                         - ideogram-v4-5-edit
                         - ideogram-v4-6-edit
                         - nano-banana-2-edit
                         - nano-banana-2-1-edit
+                        - nano-banana-3-edit
                         - nano-banana-pro-edit
                         - nano-banana-2-lite-edit
+                        - luma-uni-1-edit
+                        - luma-uni-1-max-edit
                         - minimax-h3-image-edit
                         - muse-image-edit
                         - seedream-v5-lite-edit
@@ -10638,18 +11018,22 @@ paths:
                         - wan-2-7-pro-edit
                         - flux-2-max-edit
                         - flux-3-image-edit
+                        - flux-3-1-image-edit
+                        - flux-3-1-image-fast-edit
                         - gpt-image-2-5-flare-edit
                         - gpt-image-2-5-sunburst-edit
                         - gpt-image-2-6-sunburst-edit
                         - gpt-image-2-6-flare-edit
                         - gpt-image-2-edit
-                        - gpt-image-1-5-edit
                         - ideogram-v4-5-edit
                         - ideogram-v4-6-edit
                         - nano-banana-2-edit
                         - nano-banana-2-1-edit
+                        - nano-banana-3-edit
                         - nano-banana-pro-edit
                         - nano-banana-2-lite-edit
+                        - luma-uni-1-edit
+                        - luma-uni-1-max-edit
                         - minimax-h3-image-edit
                         - muse-image-edit
                         - seedream-v5-lite-edit
@@ -10693,28 +11077,47 @@ paths:
               required: false
               schema:
                 type: boolean
-            x-venice-model-deprecation-warning:
-              description: A warning that the model is scheduled for deprecation
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
               required: false
               schema:
+                example: "@1796083200"
                 type: string
-            x-venice-model-deprecation-date:
-              description: The date the model is scheduled for deprecation
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
               required: false
               schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
                 type: string
-                format: date-time
             x-venice-deprecated:
-              description: Present and set to "true" when the model is deprecated. Absent
-                otherwise.
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
               required: false
               schema:
                 type: string
                 enum:
                   - "true"
             x-venice-deprecated-replacement:
-              description: Public API model ID clients should migrate to. Only present when a
-                replacement is published.
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
               required: false
               schema:
                 type: string
@@ -10801,6 +11204,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StandardError"
+        "422":
+          description: The request violates the content policy of Venice.ai or the model
+            provider, or an input image exceeds the pixel limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageContentViolationError"
         "429":
           description: Rate limit exceeded
           content:
@@ -11213,7 +11623,8 @@ paths:
                 $ref: "#/components/schemas/StandardError"
   /api_keys:
     get:
-      description: Return a list of API keys.
+      description: Return a list of API keys. Requires an Admin API key; an Inference
+        key receives `401`.
       operationId: getApiKeys
       summary: /api/v1/api_keys
       tags:
@@ -11305,6 +11716,16 @@ paths:
                             `PRIVATE_ONLY` requires every model to be Private,
                             TEE, or E2EE; Anonymous models are rejected.
                           example: ALL
+                        safeMode:
+                          type: boolean
+                          description: 'Whether image requests made with this key blur images classified
+                            as adult content by default. A request that sends
+                            `safe_mode` (or `moderation: "low"` on
+                            /images/generations) overrides it. Keys created
+                            before this setting existed are true; newer keys
+                            default to false. It can only be set when the key is
+                            created.'
+                          example: false
                         createdAt:
                           type: string
                           nullable: true
@@ -11392,6 +11813,7 @@ paths:
                         - consumptionLimits
                         - limitPeriod
                         - modelPrivacy
+                        - safeMode
                         - createdAt
                         - expiresAt
                         - id
@@ -11423,13 +11845,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/StandardError"
     delete:
-      description: Delete an API key.
+      description: Delete an API key. Requires an Admin API key; an Inference key
+        receives `401`.
       operationId: deleteApiKey
       parameters:
         - description: The ID of the API key to delete
           in: query
           name: id
-          required: false
+          required: true
           schema:
             type: string
       summary: /api/v1/api_keys
@@ -11469,7 +11892,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/StandardError"
     post:
-      description: Create a new API key.
+      description: Create a new API key. Requires an Admin API key; an Inference key
+        receives `401`.
       operationId: createApiKey
       summary: /api/v1/api_keys
       tags:
@@ -11487,7 +11911,7 @@ paths:
                     - ADMIN
                   description: The API Key type. Admin keys have full access to the API while
                     inference keys are only able to call inference endpoints.
-                  example: ADMIN
+                  example: INFERENCE
                 consumptionLimit:
                   type: object
                   properties:
@@ -11554,6 +11978,15 @@ paths:
                     Anonymous or Private. `PRIVATE_ONLY` requires every model to
                     be Private, TEE, or E2EE; Anonymous models are rejected.
                   example: ALL
+                safeMode:
+                  type: boolean
+                  description: 'Whether image requests made with this key blur images classified
+                    as adult content by default. A request that sends
+                    `safe_mode` (or `moderation: "low"` on /images/generations)
+                    overrides it. Keys created before this setting existed are
+                    true; newer keys default to false. It can only be set when
+                    the key is created.'
+                  example: false
                 description:
                   type: string
                   maxLength: 64
@@ -11568,9 +12001,9 @@ paths:
                       pattern: ^\d{4}-\d{2}-\d{2}$
                     - type: string
                       pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$
-                  description: The API Key expiration date. If not provided, the key will not
-                    expire.
-                  example: 2023-10-01T12:00:00Z
+                  description: The API Key expiration date, which must be in the future. If not
+                    provided, the key will not expire.
+                  example: 2030-01-01T00:00:00Z
                 ipAllowlist:
                   type: array
                   items:
@@ -11593,6 +12026,12 @@ paths:
                 active API keys per user. VCU (Legacy Diem) is being deprecated
                 in favor of tokenized Diem. Please update your API calls to use
                 Diem instead.
+              example:
+                apiKeyType: INFERENCE
+                consumptionLimit:
+                  usd: 50
+                description: My app
+                limitPeriod: MONTH
       responses:
         "200":
           description: OK
@@ -11682,6 +12121,15 @@ paths:
                           requires every model to be Private, TEE, or E2EE;
                           Anonymous models are rejected.
                         example: ALL
+                      safeMode:
+                        type: boolean
+                        description: 'Whether image requests made with this key blur images classified
+                          as adult content by default. A request that sends
+                          `safe_mode` (or `moderation: "low"` on
+                          /images/generations) overrides it. Keys created before
+                          this setting existed are true; newer keys default to
+                          false. It can only be set when the key is created.'
+                        example: false
                       description:
                         type: string
                         description: The API Key description
@@ -11714,6 +12162,7 @@ paths:
                       - consumptionLimit
                       - limitPeriod
                       - modelPrivacy
+                      - safeMode
                       - expiresAt
                       - id
                       - ipAllowlist
@@ -11753,7 +12202,7 @@ paths:
     patch:
       description: Update an existing API key. The description, expiration date,
         consumption limits, limit period, model privacy, and IP allowlist can be
-        updated.
+        updated. Requires an Admin API key; an Inference key receives `401`.
       operationId: updateApiKey
       summary: /api/v1/api_keys
       tags:
@@ -12040,7 +12489,8 @@ paths:
   /api_keys/{id}:
     get:
       description: Return details about a specific API key, including rate limits and
-        balance data.
+        balance data. Requires an Admin API key; an Inference key receives
+        `401`.
       operationId: getApiKeyById
       parameters:
         - name: id
@@ -12137,6 +12587,15 @@ paths:
                           requires every model to be Private, TEE, or E2EE;
                           Anonymous models are rejected.
                         example: ALL
+                      safeMode:
+                        type: boolean
+                        description: 'Whether image requests made with this key blur images classified
+                          as adult content by default. A request that sends
+                          `safe_mode` (or `moderation: "low"` on
+                          /images/generations) overrides it. Keys created before
+                          this setting existed are true; newer keys default to
+                          false. It can only be set when the key is created.'
+                        example: false
                       createdAt:
                         type: string
                         nullable: true
@@ -12224,6 +12683,7 @@ paths:
                       - consumptionLimits
                       - limitPeriod
                       - modelPrivacy
+                      - safeMode
                       - createdAt
                       - expiresAt
                       - id
@@ -12243,6 +12703,7 @@ paths:
                       diem: 10
                     limitPeriod: MONTH
                     modelPrivacy: ALL
+                    safeMode: false
                     createdAt: {}
                     description: Example API Key
                     expiresAt: {}
@@ -12388,7 +12849,8 @@ paths:
                 $ref: "#/components/schemas/StandardError"
   /api_keys/rate_limits/log:
     get:
-      description: Returns the last 50 rate limits that the account exceeded.
+      description: Returns the last 50 rate limits that the account exceeded. Requires
+        an Admin API key; an Inference key receives `401`.
       operationId: getApiKeyRateLimitLogs
       summary: /api/v1/api_keys/rate_limits/log
       tags:
@@ -12469,12 +12931,36 @@ paths:
                 $ref: "#/components/schemas/StandardError"
   /api_keys/generate_web3_key:
     get:
-      description: Returns the token required to generate an API key via a wallet.
+      description: Returns the token, and with "address" a readable message bound to
+        that wallet and to the requested "apiKeyType" (INFERENCE by default, or
+        ADMIN), required to generate an API key via a wallet.
       operationId: getApiKeyGenerateWeb3Key
       security: []
       summary: /api/v1/api_keys/generate_web3_key
       tags:
         - API Keys
+      parameters:
+        - schema:
+            type: string
+            description: The wallet that will sign, as a 0x-prefixed EVM address. When set,
+              the response includes a readable "message" bound to this wallet.
+              Requests without it return a legacy token that stops being
+              accepted on 2026-12-26.
+          required: false
+          name: address
+          in: query
+        - schema:
+            type: string
+            enum:
+              - INFERENCE
+              - ADMIN
+            description: The key type the wallet authorizes, named in the readable
+              "message". Defaults to INFERENCE. ADMIN requires "address". Send
+              the same value as "apiKeyType" when you POST.
+            example: INFERENCE
+          required: false
+          name: apiKeyType
+          in: query
       responses:
         "200":
           description: OK
@@ -12486,9 +12972,36 @@ paths:
                   data:
                     type: object
                     properties:
+                      message:
+                        type: string
+                        description: The readable key-request message to sign with personal_sign.
+                          Returned when "address" is set.
+                        example: >-
+                          Venice API key request
+
+
+                          Sign this only if you are creating a Venice inference
+                          API key for this wallet. The key spends from this
+                          wallet's Venice account.
+
+
+                          Wallet: <your checksummed wallet address>
+
+                          Key type: INFERENCE
+
+                          Issued by: api.venice.ai
+
+                          Chain ID: 8453
+
+                          Nonce: 3f9a1c2b7d4e5f60a1b2c3d4e5f60718
+
+                          Issued At: 2026-11-25T00:00:00.000Z
+
+                          Expiration Time: 2026-11-25T00:15:00.000Z
                       token:
                         type: string
-                        description: The token to sign with the wallet
+                        description: The token to send back with the signature. Without "address", the
+                          legacy flow signs this token directly.
                         example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
                     required:
                       - token
@@ -12498,7 +13011,10 @@ paths:
                   - data
                   - success
     post:
-      description: Authenticates a wallet holding sVVV and creates an API key.
+      description: 'Authenticates a wallet holding sVVV and creates an API key of the
+        type the wallet signed in the readable message. A legacy token
+        (requested without "address") can only create an INFERENCE key: a
+        request for ADMIN with one is rejected.'
       operationId: postApiKeyGenerateWeb3Key
       security: []
       summary: /api/v1/api_keys/generate_web3_key
@@ -12515,9 +13031,13 @@ paths:
                   enum:
                     - INFERENCE
                     - ADMIN
-                  description: The API Key type. Admin keys have full access to the API while
-                    inference keys are only able to call inference endpoints.
-                  example: ADMIN
+                  description: The API Key type. With a token from GET
+                    ...?address=<wallet>&apiKeyType=<type>, this must match the
+                    type named in the signed "message", and an ADMIN key is
+                    created only when the wallet signed an ADMIN message. A
+                    legacy token (requested without "address") can only create
+                    INFERENCE keys; ADMIN is rejected.
+                  example: INFERENCE
                 consumptionLimit:
                   type: object
                   properties:
@@ -12584,6 +13104,15 @@ paths:
                     Anonymous or Private. `PRIVATE_ONLY` requires every model to
                     be Private, TEE, or E2EE; Anonymous models are rejected.
                   example: ALL
+                safeMode:
+                  type: boolean
+                  description: 'Whether image requests made with this key blur images classified
+                    as adult content by default. A request that sends
+                    `safe_mode` (or `moderation: "low"` on /images/generations)
+                    overrides it. Keys created before this setting existed are
+                    true; newer keys default to false. It can only be set when
+                    the key is created.'
+                  example: false
                 description:
                   type: string
                   default: Web3 API Key
@@ -12598,9 +13127,9 @@ paths:
                       pattern: ^\d{4}-\d{2}-\d{2}$
                     - type: string
                       pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$
-                  description: The API Key expiration date. If not provided, the key will not
-                    expire.
-                  example: 2023-10-01T12:00:00Z
+                  description: The API Key expiration date, which must be in the future. If not
+                    provided, the key will not expire.
+                  example: 2030-01-01T00:00:00Z
                 ipAllowlist:
                   type: array
                   items:
@@ -12620,7 +13149,8 @@ paths:
                   example: "0x45B73055F3aDcC4577Bb709db10B19d11b5c94eE"
                 signature:
                   type: string
-                  description: The token, signed with the wallet's private key
+                  description: The personal_sign signature of the "message" returned with the
+                    token (or, for legacy tokens, of the token itself).
                   example: "0xbb5ff2e177f3a97fa553057864ad892eb64120f3eaf9356b4742a10f9a068d42725\
                     de895b5e45160b679cbe6961dc4cb552ba10dc97bdd8258d9154810785c\
                     451c"
@@ -12726,6 +13256,15 @@ paths:
                           requires every model to be Private, TEE, or E2EE;
                           Anonymous models are rejected.
                         example: ALL
+                      safeMode:
+                        type: boolean
+                        description: 'Whether image requests made with this key blur images classified
+                          as adult content by default. A request that sends
+                          `safe_mode` (or `moderation: "low"` on
+                          /images/generations) overrides it. Keys created before
+                          this setting existed are true; newer keys default to
+                          false. It can only be set when the key is created.'
+                        example: false
                       description:
                         type: string
                         description: The API Key description
@@ -12758,6 +13297,7 @@ paths:
                       - consumptionLimit
                       - limitPeriod
                       - modelPrivacy
+                      - safeMode
                       - expiresAt
                       - id
                       - ipAllowlist
@@ -13481,6 +14021,50 @@ paths:
         "200":
           description: OK
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -13710,6 +14294,50 @@ paths:
         "200":
           description: OK
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -13975,6 +14603,50 @@ paths:
         "200":
           description: OK
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -14255,6 +14927,50 @@ paths:
         "200":
           description: Audio content generated successfully
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -14427,6 +15143,50 @@ paths:
         "200":
           description: Transcription completed successfully
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -14681,6 +15441,50 @@ paths:
         "200":
           description: Voice cloned successfully
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -14892,6 +15696,51 @@ paths:
       responses:
         "200":
           description: Video generation request queued successfully
+          headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -15044,6 +15893,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StandardError"
+        "503":
+          description: The model is temporarily offline. Please try again later.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardError"
   /video/quote:
     post:
       description: Quote a video generation request based on pricing inputs (model,
@@ -15060,6 +15915,51 @@ paths:
       responses:
         "200":
           description: Video generation price quote
+          headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -15093,7 +15993,10 @@ paths:
   /video/retrieve:
     post:
       description: Retrieve a video generation result. Returns the video file if
-        completed, or a status if the request is still processing.
+        completed, or a status if the request is still processing. A video that
+        failed while it was being submitted returns the same error on every
+        poll, with `credits_refunded` reporting whether its credits were
+        refunded.
       operationId: retrieveVideo
       summary: /api/v1/video/retrieve
       tags:
@@ -15154,11 +16057,20 @@ paths:
                 format: binary
                 type: string
         "400":
-          description: Invalid request parameters
+          description: Invalid request parameters. A failure saved at submit time and
+            replayed here also includes `credits_refunded`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DetailedError"
+                allOf:
+                  - $ref: "#/components/schemas/DetailedError"
+                  - properties:
+                      credits_refunded:
+                        description: "Present when retrieve replays a failure saved at submit time:
+                          whether the video credits were refunded. Absent when
+                          retrieve itself rejects the poll."
+                        type: boolean
+                    type: object
         "401":
           description: |-
             - Authentication failed
@@ -15189,25 +16101,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StandardError"
+        "413":
+          description: The request payload is too large. Please reduce the size of your
+            request. A failure saved at submit time and replayed here also
+            includes `credits_refunded`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PayloadTooLargeError"
+                  - properties:
+                      credits_refunded:
+                        description: "Present when retrieve replays a failure saved at submit time:
+                          whether the video credits were refunded. Absent when
+                          retrieve itself rejects the poll."
+                        type: boolean
+                    type: object
         "422":
-          description: The selected model provider rejected this request due to its
-            content policies.
+          description: The video was rejected or failed. A content-policy rejection after
+            the provider accepted the video returns the
+            `provider_content_policy` object. Other failures, including a
+            content-policy block while the video was being submitted, return the
+            error message with `credits_refunded`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProviderContentPolicyError"
+                oneOf:
+                  - $ref: "#/components/schemas/ProviderContentPolicyError"
+                  - $ref: "#/components/schemas/VideoTaskFailedError"
         "500":
-          description: Inference processing failed
+          description: Inference processing failed. A failure saved at submit time and
+            replayed here also includes `credits_refunded`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/StandardError"
+                allOf:
+                  - $ref: "#/components/schemas/StandardError"
+                  - properties:
+                      credits_refunded:
+                        description: "Present when retrieve replays a failure saved at submit time:
+                          whether the video credits were refunded. Absent when
+                          retrieve itself rejects the poll."
+                        type: boolean
+                    type: object
         "503":
-          description: The model is at capacity. Please try again later.
+          description: The model is at capacity. Please try again later. A failure saved
+            at submit time and replayed here also includes `credits_refunded`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/StandardError"
+                allOf:
+                  - $ref: "#/components/schemas/StandardError"
+                  - properties:
+                      credits_refunded:
+                        description: "Present when retrieve replays a failure saved at submit time:
+                          whether the video credits were refunded. Absent when
+                          retrieve itself rejects the poll."
+                        type: boolean
+                    type: object
   /video/transcriptions:
     post:
       deprecated: true
@@ -15588,6 +16539,50 @@ paths:
         "200":
           description: Audio generation request queued successfully
           headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
             X-Balance-Remaining:
               description: Remaining x402 credit balance in USD after this request (only
                 present for x402 auth).
@@ -15729,6 +16724,51 @@ paths:
       responses:
         "200":
           description: Price quote for audio generation
+          headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -15979,6 +17019,51 @@ paths:
       responses:
         "200":
           description: Voice conversion queued successfully
+          headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -16099,6 +17184,51 @@ paths:
       responses:
         "200":
           description: Estimated price for a conversion of the given source length
+          headers:
+            Deprecation:
+              description: RFC 9745 deprecation indicator. Set to `@<unix-timestamp>` when the
+                model has an explicit deprecation start date. Omitted otherwise.
+              required: false
+              schema:
+                example: "@1796083200"
+                type: string
+            Sunset:
+              description: RFC 8594 IMF-fixdate when the model is scheduled for retirement.
+                Omitted for retired-model remaps.
+              required: false
+              schema:
+                example: Fri, 15 Jan 2027 00:00:00 GMT
+                type: string
+            x-venice-deprecated:
+              description: Present and set to "true" when the model is deprecated, or when the
+                requested model was retired and its replacement served the
+                request. Absent otherwise.
+              required: false
+              schema:
+                type: string
+                enum:
+                  - "true"
+            x-venice-deprecated-replacement:
+              description: "Public API model ID clients should migrate to: the published
+                replacement, or the model that served a request for a retired
+                model. Absent when there is none."
+              required: false
+              schema:
+                type: string
+            x-venice-model-deprecation-date:
+              description: The date the model is scheduled for deprecation, or the date the
+                requested model was retired
+              required: false
+              schema:
+                type: string
+                format: date-time
+            x-venice-model-deprecation-warning:
+              description: A warning that the model is scheduled for deprecation, or that the
+                requested model was retired and its replacement served the
+                request
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -17339,12 +18469,13 @@ paths:
               schema:
                 type: string
                 example: "0.00001400"
-            X-Request-ID:
-              description: 32-character correlation ID generated by Venice for this request.
-                Include this in any support correspondence.
+            X-Request-Id:
+              description: Venice's ID for this request, a UUIDv7. Include this in any support
+                correspondence. A response replayed from the idempotency cache
+                carries the original request's ID.
               schema:
                 type: string
-                example: aBCdEFghIjKlMnOpQrStUvWxYz012345
+                example: 019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37
             Idempotent-Replayed:
               description: Present and set to `"true"` when the response is being served from
                 the idempotency cache rather than freshly forwarded to the

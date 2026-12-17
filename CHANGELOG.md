@@ -5,6 +5,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-16
+
+Synced to Venice API spec `20261216` (was `20261123`). Ships before
+2026-12-26, when Venice stops accepting the legacy wallet key-request token.
+Additive: no renames, removals or exception reclassification.
+
+### Added
+
+- **Address-bound wallet challenge:**
+  `api_keys.generate_web3_key_challenge(address=, api_key_type=)` sends
+  `?address=&apiKeyType=`, and Venice answers with `data["message"]`, a
+  readable message bound to the wallet and key type, to sign with
+  `personal_sign`. The `token` goes back to `generate_web3_key` as before.
+  Calling it without `address=` still works, but it returns the legacy token,
+  which Venice stops accepting on **2026-12-26**, so that form now emits a
+  `DeprecationWarning`. Passing `api_key_type=` without `address=` raises
+  `ValueError`. Live-checked.
+- **`safe_mode=`** on `api_keys.create()` and `api_keys.generate_web3_key()`
+  (`safeMode` on the wire): whether image requests made with the key blur
+  adult content by default. It can only be set at creation.
+- **`VeniceAPIError.request_id`** (from `X-Request-Id`, else the body's
+  `venice_request_id`) and **`.inference_request_id`**
+  (`X-Inference-Request-Id` / body). Venice now sends a UUIDv7
+  `X-Request-Id` on every response. Live-checked on a rejected request.
+- **`VeniceAPIError.credits_refunded`**, read from any error body (`None`
+  when absent). It is set on image content-policy rejections and on video jobs
+  that failed at submit time, which `/video/retrieve` now replays as an HTTP
+  400 / 413 / 422 / 500 / 503 error (new `VideoTaskFailedError` schema).
+  `VeniceProviderContentPolicyError` keeps the nested value it already read.
+- New spec fields that need no wrapper change:
+  - `venice_parameters.web_search_provider` (`"exa"` / `"brave"`) passes
+    through the existing dict.
+  - Video: durations up to `"60s"`, prompts up to 52,000 characters, up to 50
+    reference images, `input_duration` on `video.quote()` (through
+    `**extra`).
+  - `reference_video_plus_output_max_seconds` on `VideoModelConstraints`.
+  - Model-deprecation headers (`Deprecation`, `Sunset`,
+    `x-venice-deprecated*`) are now declared on 18 operations. They aren't
+    surfaced beyond images yet (BACKLOG #25).
+
+### Changed
+
+- **`is_retryable()` returns `False` for any error carrying `credits_refunded`**,
+  including a 5xx. A failed video job replayed by `/video/retrieve` gives the
+  same answer on every poll, so retrying it would loop. Exception classes are
+  unchanged: a 503 replay is still `VeniceServerError`.
+- **Image blurring now depends on the API key.** When an image request omits
+  `safe_mode`, the API key's `safeMode` decides. Keys from before the setting
+  existed blur; newer keys don't. Docstrings and the README no longer say
+  blurring is on by default.
+- **Spec source moved.** `github.com/veniceai/api-docs` now 404s.
+  `regen_types.sh` and `spec_drift.py` fetch
+  `https://api.venice.ai/api/v1/swagger.yaml` (the same bytes as
+  `docs.venice.ai/swagger.yaml`), and the drift workflow runs daily instead of
+  weekly.
+- Regen moved the model-kind enum from `Type101` to `Type102`. The public
+  `ModelType` alias was re-bound, so nothing changes for callers.
+- `image.edit()` / `image.multi_edit()`: the spec's model list gains
+  `flux-3-1-image-edit`, `flux-3-1-image-fast-edit` and `nano-banana-3-edit`
+  (multi-edit also `luma-uni-1-edit` / `luma-uni-1-max-edit`) and drops
+  `gpt-image-1-5-edit`. `model` was already a plain `str`.
+
 ## [0.11.0] — 2026-11-24
 
 Synced to Venice API spec `20261123` (was `20261113`): video HDR, plus stream

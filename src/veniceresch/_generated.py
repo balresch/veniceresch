@@ -13,6 +13,20 @@ from veniceresch._base_model import VeniceBaseModel
 
 class StandardError(VeniceBaseModel):
     error: Annotated[str, Field(description="A description of the error")]
+    inference_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's canonical inference request ID, a UUIDv7. Matches the X-Inference-Request-Id header and is present only when the request recorded an inference request. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    venice_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's transport ID for this request, a UUIDv7. Matches the X-Request-Id header. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
 
 
 class DetailedError(VeniceBaseModel):
@@ -24,6 +38,20 @@ class DetailedError(VeniceBaseModel):
         ),
     ] = None
     error: Annotated[str, Field(description="A description of the error")]
+    inference_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's canonical inference request ID, a UUIDv7. Matches the X-Inference-Request-Id header and is present only when the request recorded an inference request. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    venice_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's transport ID for this request, a UUIDv7. Matches the X-Request-Id header. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
 
 
 class Error(Enum):
@@ -44,6 +72,27 @@ class ApiKeyIpRestrictedError(VeniceBaseModel):
 
 class ContentViolationError(VeniceBaseModel):
     error: Annotated[str, Field(description="A description of the error")]
+    inference_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's canonical inference request ID, a UUIDv7. Matches the X-Inference-Request-Id header and is present only when the request recorded an inference request. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    venice_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's transport ID for this request, a UUIDv7. Matches the X-Request-Id header. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    retryable: Annotated[
+        bool | None,
+        Field(
+            description="When false, the request hit a hard content-policy block and retrying the same request will not succeed.",
+            examples=[False],
+        ),
+    ] = None
     suggested_prompt: Annotated[
         str | None,
         Field(
@@ -57,6 +106,27 @@ class ContentViolationError(VeniceBaseModel):
 
 class ImageContentViolationError(VeniceBaseModel):
     error: Annotated[str, Field(description="A description of the error")]
+    inference_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's canonical inference request ID, a UUIDv7. Matches the X-Inference-Request-Id header and is present only when the request recorded an inference request. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    venice_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's transport ID for this request, a UUIDv7. Matches the X-Request-Id header. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    retryable: Annotated[
+        bool | None,
+        Field(
+            description="Present on every content-policy rejection: whether retrying the same request may succeed. True when the selected model's provider moderation is nondeterministic; false when the same request would be rejected again. Absent on other 422 errors, such as an input image that exceeds the pixel limit.",
+            examples=[True],
+        ),
+    ] = None
     suggested_prompt: Annotated[
         str | None,
         Field(
@@ -71,10 +141,10 @@ class ImageContentViolationError(VeniceBaseModel):
             examples=["chroma"],
         ),
     ] = None
-    retryable: Annotated[
+    credits_refunded: Annotated[
         bool | None,
         Field(
-            description="Present on every content-policy rejection: whether retrying the same request may succeed. True when the selected model's provider moderation is nondeterministic; false when the same request would be rejected again. Absent on other 422 errors, such as an input image that exceeds the pixel limit.",
+            description="Present on every content-policy rejection: whether the request ended without a charge. False when the image was generated and then rejected by moderation, which is charged. Absent on other 422 errors.",
             examples=[True],
         ),
     ] = None
@@ -119,6 +189,31 @@ class Error1(VeniceBaseModel):
 
 class ProviderContentPolicyError(VeniceBaseModel):
     error: Error1
+
+
+class VideoTaskFailedError(VeniceBaseModel):
+    error: Annotated[str, Field(description="A description of the error")]
+    inference_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's canonical inference request ID, a UUIDv7. Matches the X-Inference-Request-Id header and is present only when the request recorded an inference request. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    venice_request_id: Annotated[
+        str | None,
+        Field(
+            description="Venice's transport ID for this request, a UUIDv7. Matches the X-Request-Id header. Quote it in support correspondence.",
+            examples=["019ad5f2-3c4b-7e1a-9f20-6b8c4d2e1a37"],
+        ),
+    ] = None
+    credits_refunded: Annotated[
+        bool,
+        Field(
+            description="Whether the credits for the video were refunded.",
+            examples=[True],
+        ),
+    ]
 
 
 class Code(Enum):
@@ -1169,6 +1264,11 @@ class EnableWebSearch(Enum):
     on = "on"
 
 
+class WebSearchProvider(Enum):
+    brave = "brave"
+    exa = "exa"
+
+
 class VeniceParameters(VeniceBaseModel):
     character_slug: Annotated[
         str | None,
@@ -1204,6 +1304,13 @@ class VeniceParameters(VeniceBaseModel):
             examples=["off"],
         ),
     ] = "off"
+    web_search_provider: Annotated[
+        WebSearchProvider | None,
+        Field(
+            description='Search provider for Venice web search, used whenever web search runs for this request. "exa" uses Exa with Zero Data Retention (ZDR). "brave" uses Brave Search with Zero Data Retention (ZDR). Defaults to "exa". A request that leaves it unset may search with "brave" instead, for example when Exa is unavailable; an explicit "exa" never falls back to "brave". Also available to use as a model feature suffix.',
+            examples=["exa"],
+        ),
+    ] = None
     enable_web_scraping: Annotated[
         bool | None,
         Field(
@@ -1904,21 +2011,36 @@ class Input5(VeniceBaseModel):
     output: str | list[Any] | dict[str, Any] | float | bool | Any
 
 
-class Type46(Enum):
-    item_reference = "item_reference"
-
-
 class Input6(VeniceBaseModel):
-    type: Type46
-    id: str
+    type: Type45
+    id: str | None = None
+    call_id: Annotated[
+        Any | None,
+        Field(
+            description="The matching function call ID. When omitted or null, the output is retained as attributed user context on translated routes."
+        ),
+    ] = None
+    name: str | None = None
+    namespace: str | None = None
+    output: str | list[Any] | dict[str, Any] | float | bool | Any
+    status: Status4 | None = None
 
 
 class Type47(Enum):
-    custom_tool_call = "custom_tool_call"
+    item_reference = "item_reference"
 
 
 class Input7(VeniceBaseModel):
     type: Type47
+    id: str
+
+
+class Type48(Enum):
+    custom_tool_call = "custom_tool_call"
+
+
+class Input8(VeniceBaseModel):
+    type: Type48
     id: str | None = None
     call_id: str
     name: str
@@ -1927,17 +2049,17 @@ class Input7(VeniceBaseModel):
     status: Status4 | None = None
 
 
-class Type48(Enum):
+class Type49(Enum):
     custom_tool_call_output = "custom_tool_call_output"
 
 
-class Input8(VeniceBaseModel):
-    type: Type48
+class Input9(VeniceBaseModel):
+    type: Type49
     call_id: str
     output: str | list[Any] | dict[str, Any] | float | bool | Any
 
 
-class Type49(Enum):
+class Type50(Enum):
     additional_tools = "additional_tools"
 
 
@@ -1945,7 +2067,7 @@ class Role7(Enum):
     developer = "developer"
 
 
-class Type50(Enum):
+class Type51(Enum):
     function = "function"
 
 
@@ -1958,12 +2080,12 @@ class Function2(VeniceBaseModel):
 
 
 class Tools2(VeniceBaseModel):
-    type: Type50
+    type: Type51
     defer_loading: bool | None = None
     function: Function2
 
 
-class Type51(Enum):
+class Type52(Enum):
     tool_search = "tool_search"
 
 
@@ -1971,22 +2093,22 @@ class Execution(Enum):
     client = "client"
 
 
-class Type52(Enum):
+class Type53(Enum):
     object = "object"
 
 
 class Parameters(VeniceBaseModel):
-    type: Type52
+    type: Type53
 
 
 class Tools3(VeniceBaseModel):
-    type: Type51
+    type: Type52
     execution: Execution
     description: str | None = None
     parameters: Parameters
 
 
-class Type53(Enum):
+class Type54(Enum):
     web_search = "web_search"
 
 
@@ -1996,12 +2118,12 @@ class SearchContextSize(Enum):
     high = "high"
 
 
-class Type54(Enum):
+class Type55(Enum):
     approximate = "approximate"
 
 
 class UserLocation(VeniceBaseModel):
-    type: Type54 | None = None
+    type: Type55 | None = None
     city: str | None = None
     region: str | None = None
     country: str | None = None
@@ -2009,7 +2131,7 @@ class UserLocation(VeniceBaseModel):
 
 
 class Tools4(VeniceBaseModel):
-    type: Type53
+    type: Type54
     search_context_size: SearchContextSize | None = None
     user_location: UserLocation | None = None
     external_web_access: Annotated[
@@ -2020,12 +2142,12 @@ class Tools4(VeniceBaseModel):
     ] = None
 
 
-class Type55(Enum):
+class Type56(Enum):
     x_search = "x_search"
 
 
 class Tools5(VeniceBaseModel):
-    type: Type55
+    type: Type56
     allowed_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     excluded_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     from_date: str | None = None
@@ -2034,7 +2156,7 @@ class Tools5(VeniceBaseModel):
     enable_video_understanding: bool | None = None
 
 
-class Type56(Enum):
+class Type57(Enum):
     code_interpreter = "code_interpreter"
 
 
@@ -2043,11 +2165,11 @@ class Container(VeniceBaseModel):
 
 
 class Tools6(VeniceBaseModel):
-    type: Type56
+    type: Type57
     container: Container | None = None
 
 
-class Type57(Enum):
+class Type58(Enum):
     file_search = "file_search"
 
 
@@ -2057,18 +2179,18 @@ class RankingOptions(VeniceBaseModel):
 
 
 class Tools7(VeniceBaseModel):
-    type: Type57
+    type: Type58
     vector_store_ids: list[str] | None = None
     max_num_results: int | None = None
     ranking_options: RankingOptions | None = None
 
 
-class Type58(Enum):
+class Type59(Enum):
     computer_use_preview = "computer_use_preview"
 
 
 class Tools8(VeniceBaseModel):
-    type: Type58
+    type: Type59
     display_width: int | None = None
     display_height: int | None = None
     environment: str | None = None
@@ -2078,19 +2200,19 @@ class Tools9(VeniceBaseModel):
     type: str
 
 
-class Input9(VeniceBaseModel):
-    type: Type49
+class Input10(VeniceBaseModel):
+    type: Type50
     role: Role7 | None = None
     tools: list[Tools2 | Tools3 | Tools4 | Tools5 | Tools6 | Tools7 | Tools8 | Tools9]
     id: str | None = None
 
 
-class Type59(Enum):
+class Type60(Enum):
     tool_search_call = "tool_search_call"
 
 
-class Input10(VeniceBaseModel):
-    type: Type59
+class Input11(VeniceBaseModel):
+    type: Type60
     id: str | None = None
     call_id: Annotated[str, Field(min_length=1)]
     execution: Execution
@@ -2098,53 +2220,53 @@ class Input10(VeniceBaseModel):
     status: Status4 | None = None
 
 
-class Type60(Enum):
+class Type61(Enum):
     tool_search_output = "tool_search_output"
 
 
-class Status7(Enum):
+class Status8(Enum):
     completed = "completed"
 
 
-class Type61(Enum):
+class Type62(Enum):
     function = "function"
 
 
 class Tools10(VeniceBaseModel):
-    type: Type61
+    type: Type62
     defer_loading: bool | None = None
     function: Function2
 
 
-class Type62(Enum):
+class Type63(Enum):
     tool_search = "tool_search"
 
 
-class Type63(Enum):
+class Type64(Enum):
     object = "object"
 
 
 class Parameters1(VeniceBaseModel):
-    type: Type63
+    type: Type64
 
 
 class Tools11(VeniceBaseModel):
-    type: Type62
+    type: Type63
     execution: Execution
     description: str | None = None
     parameters: Parameters1
 
 
-class Type64(Enum):
+class Type65(Enum):
     web_search = "web_search"
 
 
-class Type65(Enum):
+class Type66(Enum):
     approximate = "approximate"
 
 
 class UserLocation1(VeniceBaseModel):
-    type: Type65 | None = None
+    type: Type66 | None = None
     city: str | None = None
     region: str | None = None
     country: str | None = None
@@ -2152,7 +2274,7 @@ class UserLocation1(VeniceBaseModel):
 
 
 class Tools12(VeniceBaseModel):
-    type: Type64
+    type: Type65
     search_context_size: SearchContextSize | None = None
     user_location: UserLocation1 | None = None
     external_web_access: Annotated[
@@ -2163,12 +2285,12 @@ class Tools12(VeniceBaseModel):
     ] = None
 
 
-class Type66(Enum):
+class Type67(Enum):
     x_search = "x_search"
 
 
 class Tools13(VeniceBaseModel):
-    type: Type66
+    type: Type67
     allowed_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     excluded_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     from_date: str | None = None
@@ -2177,32 +2299,32 @@ class Tools13(VeniceBaseModel):
     enable_video_understanding: bool | None = None
 
 
-class Type67(Enum):
+class Type68(Enum):
     code_interpreter = "code_interpreter"
 
 
 class Tools14(VeniceBaseModel):
-    type: Type67
+    type: Type68
     container: Container | None = None
 
 
-class Type68(Enum):
+class Type69(Enum):
     file_search = "file_search"
 
 
 class Tools15(VeniceBaseModel):
-    type: Type68
+    type: Type69
     vector_store_ids: list[str] | None = None
     max_num_results: int | None = None
     ranking_options: RankingOptions | None = None
 
 
-class Type69(Enum):
+class Type70(Enum):
     computer_use_preview = "computer_use_preview"
 
 
 class Tools16(VeniceBaseModel):
-    type: Type69
+    type: Type70
     display_width: int | None = None
     display_height: int | None = None
     environment: str | None = None
@@ -2212,12 +2334,12 @@ class Tools17(VeniceBaseModel):
     type: str
 
 
-class Input11(VeniceBaseModel):
-    type: Type60
+class Input12(VeniceBaseModel):
+    type: Type61
     id: str | None = None
     call_id: Annotated[str, Field(min_length=1)]
     execution: Execution
-    status: Status7 | None = None
+    status: Status8 | None = None
     tools: list[Tools10 | Tools11 | Tools12 | Tools13 | Tools14 | Tools15 | Tools16 | Tools17]
 
 
@@ -2243,45 +2365,45 @@ class Reasoning1(VeniceBaseModel):
     )
 
 
-class Type70(Enum):
+class Type71(Enum):
     function = "function"
 
 
 class Tools18(VeniceBaseModel):
-    type: Type70
+    type: Type71
     defer_loading: bool | None = None
     function: Function2
 
 
-class Type71(Enum):
+class Type72(Enum):
     tool_search = "tool_search"
 
 
-class Type72(Enum):
+class Type73(Enum):
     object = "object"
 
 
 class Parameters2(VeniceBaseModel):
-    type: Type72
+    type: Type73
 
 
 class Tools19(VeniceBaseModel):
-    type: Type71
+    type: Type72
     execution: Execution
     description: str | None = None
     parameters: Parameters2
 
 
-class Type73(Enum):
+class Type74(Enum):
     web_search = "web_search"
 
 
-class Type74(Enum):
+class Type75(Enum):
     approximate = "approximate"
 
 
 class UserLocation2(VeniceBaseModel):
-    type: Type74 | None = None
+    type: Type75 | None = None
     city: str | None = None
     region: str | None = None
     country: str | None = None
@@ -2289,7 +2411,7 @@ class UserLocation2(VeniceBaseModel):
 
 
 class Tools20(VeniceBaseModel):
-    type: Type73
+    type: Type74
     search_context_size: SearchContextSize | None = None
     user_location: UserLocation2 | None = None
     external_web_access: Annotated[
@@ -2300,12 +2422,12 @@ class Tools20(VeniceBaseModel):
     ] = None
 
 
-class Type75(Enum):
+class Type76(Enum):
     x_search = "x_search"
 
 
 class Tools21(VeniceBaseModel):
-    type: Type75
+    type: Type76
     allowed_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     excluded_x_handles: Annotated[list[str] | None, Field(max_length=10)] = None
     from_date: str | None = None
@@ -2314,32 +2436,32 @@ class Tools21(VeniceBaseModel):
     enable_video_understanding: bool | None = None
 
 
-class Type76(Enum):
+class Type77(Enum):
     code_interpreter = "code_interpreter"
 
 
 class Tools22(VeniceBaseModel):
-    type: Type76
+    type: Type77
     container: Container | None = None
 
 
-class Type77(Enum):
+class Type78(Enum):
     file_search = "file_search"
 
 
 class Tools23(VeniceBaseModel):
-    type: Type77
+    type: Type78
     vector_store_ids: list[str] | None = None
     max_num_results: int | None = None
     ranking_options: RankingOptions | None = None
 
 
-class Type78(Enum):
+class Type79(Enum):
     computer_use_preview = "computer_use_preview"
 
 
 class Tools24(VeniceBaseModel):
-    type: Type78
+    type: Type79
     display_width: int | None = None
     display_height: int | None = None
     environment: str | None = None
@@ -2361,18 +2483,18 @@ class ToolChoice3(Enum):
     required = "required"
 
 
-class Type79(Enum):
+class Type80(Enum):
     function = "function"
     custom = "custom"
 
 
 class ToolChoice4(VeniceBaseModel):
-    type: Type79
+    type: Type80
     name: str
     namespace: str | None = None
 
 
-class Type80(Enum):
+class Type81(Enum):
     function = "function"
 
 
@@ -2381,7 +2503,7 @@ class Function5(VeniceBaseModel):
 
 
 class ToolChoice5(VeniceBaseModel):
-    type: Type80
+    type: Type81
     function: Function5
 
 
@@ -2392,28 +2514,28 @@ class PromptCacheRetention1(Enum):
     extended = "extended"
 
 
-class Type81(Enum):
+class Type82(Enum):
     text = "text"
 
 
 class Format2(VeniceBaseModel):
-    type: Type81
-
-
-class Type82(Enum):
-    json_object = "json_object"
-
-
-class Format3(VeniceBaseModel):
     type: Type82
 
 
 class Type83(Enum):
+    json_object = "json_object"
+
+
+class Format3(VeniceBaseModel):
+    type: Type83
+
+
+class Type84(Enum):
     json_schema = "json_schema"
 
 
 class Format4(VeniceBaseModel):
-    type: Type83
+    type: Type84
     name: Annotated[str, Field(description="Name of the response format.", min_length=1)]
     schema_: Annotated[
         dict[str, Any],
@@ -2483,6 +2605,7 @@ class ResponsesRequest(VeniceBaseModel):
             | Input9
             | Input10
             | Input11
+            | Input12
         ],
         Field(
             description="The input to generate a response for. Can be a simple string or an array of messages."
@@ -2575,7 +2698,7 @@ class Object(Enum):
     response = "response"
 
 
-class Status8(Enum):
+class Status9(Enum):
     completed = "completed"
     failed = "failed"
     in_progress = "in_progress"
@@ -2592,22 +2715,22 @@ class IncompleteDetails(VeniceBaseModel):
     reason: Reason1
 
 
-class Type84(Enum):
+class Type85(Enum):
     reasoning = "reasoning"
 
 
 class Output(VeniceBaseModel):
-    type: Type84
+    type: Type85
     id: str
     summary: list[str] | None = None
     encrypted_content: str | None = None
 
 
-class Type85(Enum):
+class Type86(Enum):
     message = "message"
 
 
-class Status9(Enum):
+class Status10(Enum):
     completed = "completed"
     in_progress = "in_progress"
     failed = "failed"
@@ -2618,16 +2741,16 @@ class Role8(Enum):
     assistant = "assistant"
 
 
-class Type86(Enum):
+class Type87(Enum):
     output_text = "output_text"
 
 
-class Type87(Enum):
+class Type88(Enum):
     url_citation = "url_citation"
 
 
 class Annotation(VeniceBaseModel):
-    type: Type87
+    type: Type88
     url: str
     title: str | None = None
     start_index: int
@@ -2635,117 +2758,117 @@ class Annotation(VeniceBaseModel):
 
 
 class ContentItem3(VeniceBaseModel):
-    type: Type86
+    type: Type87
     text: str
     annotations: list[Annotation] | None = None
 
 
 class Output1(VeniceBaseModel):
-    type: Type85
+    type: Type86
     id: str
-    status: Status9
+    status: Status10
     role: Role8
     content: list[ContentItem3]
 
 
-class Type88(Enum):
+class Type89(Enum):
     function_call = "function_call"
 
 
-class Status10(Enum):
+class Status11(Enum):
     completed = "completed"
     in_progress = "in_progress"
     incomplete = "incomplete"
 
 
 class Output2(VeniceBaseModel):
-    type: Type88
-    id: str
-    call_id: str
-    name: str
-    namespace: str | None = None
-    arguments: str
-    status: Status10
-
-
-class Type89(Enum):
-    custom_tool_call = "custom_tool_call"
-
-
-class Output3(VeniceBaseModel):
     type: Type89
     id: str
     call_id: str
     name: str
     namespace: str | None = None
-    input: str
-    status: Status10
+    arguments: str
+    status: Status11
 
 
 class Type90(Enum):
+    custom_tool_call = "custom_tool_call"
+
+
+class Output3(VeniceBaseModel):
+    type: Type90
+    id: str
+    call_id: str
+    name: str
+    namespace: str | None = None
+    input: str
+    status: Status11
+
+
+class Type91(Enum):
     tool_search_call = "tool_search_call"
 
 
 class Output4(VeniceBaseModel):
-    type: Type90
+    type: Type91
     id: str
     call_id: Annotated[str, Field(min_length=1)]
     execution: Execution
     arguments: dict[str, Any]
-    status: Status10
-
-
-class Type91(Enum):
-    web_search_call = "web_search_call"
-
-
-class Status13(Enum):
-    completed = "completed"
+    status: Status11
 
 
 class Type92(Enum):
-    search = "search"
+    web_search_call = "web_search_call"
+
+
+class Status14(Enum):
+    completed = "completed"
 
 
 class Type93(Enum):
+    search = "search"
+
+
+class Type94(Enum):
     url = "url"
 
 
 class Source1(VeniceBaseModel):
-    type: Type93
+    type: Type94
     url: str
 
 
 class Action3(VeniceBaseModel):
-    type: Type92
+    type: Type93
     query: str | None = None
     queries: list[str] | None = None
     sources: list[Source1] | None = None
 
 
-class Type94(Enum):
+class Type95(Enum):
     open_page = "open_page"
 
 
 class Action4(VeniceBaseModel):
-    type: Type94
+    type: Type95
     url: str | None = None
 
 
-class Type95(Enum):
+class Type96(Enum):
     find_in_page = "find_in_page"
 
 
 class Action5(VeniceBaseModel):
-    type: Type95
+    type: Type96
     url: str
     pattern: str
 
 
 class Output5(VeniceBaseModel):
-    type: Type91
+    type: Type92
     id: str
-    status: Status13
+    status: Status14
     action: Action3 | Action4 | Action5 | None = None
 
 
@@ -2780,7 +2903,7 @@ class ResponsesResponse(VeniceBaseModel):
         int, Field(description="Unix timestamp of when the response was created.")
     ]
     model: Annotated[str, Field(description="The model used for the response.")]
-    status: Annotated[Status8, Field(description="The status of the response.")]
+    status: Annotated[Status9, Field(description="The status of the response.")]
     incomplete_details: Annotated[
         IncompleteDetails | None,
         Field(
@@ -2940,10 +3063,10 @@ class GenerateImageRequest(VeniceBaseModel):
     safe_mode: Annotated[
         bool | None,
         Field(
-            description="Whether to blur images classified as adult content. Defaults to true. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
+            description="Whether to blur images classified as adult content. When omitted, the API key's `safeMode` setting decides (see /api_keys); requests without an API key blur. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
             examples=[False],
         ),
-    ] = True
+    ] = None
     seed: Annotated[
         int | None,
         Field(
@@ -3099,7 +3222,7 @@ class SimpleGenerateImageRequest(VeniceBaseModel):
     moderation: Annotated[
         Moderation | None,
         Field(
-            description="Controls blurring of images classified as adult content. auto (the default, also used when null) blurs them; low returns unblurred output. This is the OpenAI-compatible equivalent of safe_mode on /image/generate. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
+            description="Controls blurring of images classified as adult content. low returns unblurred output. auto (the default, also used when null) follows the API key's `safeMode` setting (see /api_keys); requests without an API key blur. This is the OpenAI-compatible equivalent of safe_mode on /image/generate. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
             examples=["auto"],
         ),
     ] = "auto"
@@ -3251,7 +3374,7 @@ class EditImageRequest(VeniceBaseModel):
     image: Annotated[
         Any | str | AnyUrl,
         Field(
-            description="The image to edit. Can be either a file upload, a base64-encoded string, or a URL starting with http:// or https://. Image dimensions must be at least 65536 pixels and must not exceed 33177600 pixels. File size must be less than 25MB."
+            description="The image to edit. Can be either a file upload, a base64-encoded string, or a URL starting with http:// or https://. Image dimensions must be at least 16384 pixels and must not exceed 33177600 pixels. File size must be less than 25MB."
         ),
     ]
     model: Annotated[
@@ -3285,10 +3408,10 @@ class EditImageRequest(VeniceBaseModel):
     safe_mode: Annotated[
         bool | None,
         Field(
-            description="Whether to blur images classified as adult content. Defaults to true. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
+            description="Whether to blur images classified as adult content. When omitted, the API key's `safeMode` setting decides (see /api_keys); requests without an API key blur. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
             examples=[False],
         ),
-    ] = True
+    ] = None
     transparent_background: Annotated[
         bool | None,
         Field(
@@ -3346,7 +3469,7 @@ class MultiEditImageRequest(VeniceBaseModel):
     images: Annotated[
         list[AnyUrl | str],
         Field(
-            description="Images used for multi-editing (minimum 1). The maximum is model-specific — see `capabilities.maxInputImages` from GET /api/v1/models. The first image is treated as the base image, and the remaining images are used as edit layers/masks. Each image can be a base64-encoded string or a URL starting with http:// or https://. Image dimensions must be at least 65536 pixels and must not exceed 33177600 pixels. File size must be less than 25MB.",
+            description="Images used for multi-editing (minimum 1). The maximum is model-specific — see `capabilities.maxInputImages` from GET /api/v1/models. The first image is treated as the base image, and the remaining images are used as edit layers/masks. Each image can be a base64-encoded string or a URL starting with http:// or https://. Image dimensions must be at least 16384 pixels and must not exceed 33177600 pixels. File size must be less than 25MB.",
             min_length=1,
         ),
     ]
@@ -3369,10 +3492,10 @@ class MultiEditImageRequest(VeniceBaseModel):
     safe_mode: Annotated[
         bool | None,
         Field(
-            description="Whether to blur images classified as adult content. Defaults to true. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
+            description="Whether to blur images classified as adult content. When omitted, the API key's `safeMode` setting decides (see /api_keys); requests without an API key blur. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
             examples=[False],
         ),
-    ] = True
+    ] = None
     disable_prompt_optimization_thinking: Annotated[
         bool | None,
         Field(
@@ -3461,10 +3584,10 @@ class MultiEditImageMultipartRequest(VeniceBaseModel):
     safe_mode: Annotated[
         bool | None,
         Field(
-            description="Whether to blur images classified as adult content. Defaults to true. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
+            description="Whether to blur images classified as adult content. When omitted, the API key's `safeMode` setting decides (see /api_keys); requests without an API key blur. Set to false to receive unblurred output. No Pro subscription is required, and the mature filter setting in the Venice app does not affect this. The x-venice-is-blurred response header reports whether the returned image was blurred.",
             examples=[False],
         ),
-    ] = True
+    ] = None
     disable_prompt_optimization_thinking: Annotated[
         bool | None,
         Field(
@@ -3566,7 +3689,7 @@ class EncodingFormat(Enum):
     base64 = "base64"
 
 
-class Input12(RootModel[str]):
+class Input13(RootModel[str]):
     root: Annotated[
         str,
         Field(
@@ -3578,7 +3701,7 @@ class Input12(RootModel[str]):
     ]
 
 
-class Input13(RootModel[list[str]]):
+class Input14(RootModel[list[str]]):
     root: Annotated[
         list[str],
         Field(
@@ -3619,7 +3742,7 @@ class CreateEmbeddingRequestSchema(VeniceBaseModel):
         ),
     ] = "float"
     input: Annotated[
-        Input12 | Input13,
+        Input13 | Input14,
         Field(
             description="Input text to embed, encoded as a string or array of strings. To embed multiple inputs in a single request, pass an array of strings. The input must not exceed the max input tokens for the model (8192 tokens), cannot be an empty string, and any array must contain 2048 items or less. Token arrays are not supported and return HTTP 400. LangChain OpenAIEmbeddings sends token arrays unless you set check_embedding_ctx_length=False.",
             examples=["The quick brown fox jumped over the lazy dog"],
@@ -3706,7 +3829,7 @@ class Format6(Enum):
     jpeg = "jpeg"
 
 
-class Type96(Enum):
+class Type97(Enum):
     image = "image"
 
 
@@ -3719,12 +3842,12 @@ class Assets(VeniceBaseModel):
         Field(description="Image format, lowercase. jpeg is another name for jpg."),
     ]
     type: Annotated[
-        Type96 | None,
+        Type97 | None,
         Field(description="Asset kind. Optional. If set, it must be image."),
     ] = None
 
 
-class Type97(Enum):
+class Type98(Enum):
     noul = "noul"
 
 
@@ -3756,7 +3879,7 @@ class Criteria(VeniceBaseModel):
 
 
 class Questions(VeniceBaseModel):
-    type: Type97
+    type: Type98
     instructions: Annotated[
         Instructions | dict[str, Any] | Instructions1,
         Field(
@@ -3767,7 +3890,7 @@ class Questions(VeniceBaseModel):
     criteria: Criteria | None = None
 
 
-class Type98(Enum):
+class Type99(Enum):
     choice = "choice"
 
 
@@ -3794,7 +3917,7 @@ class Instructions3(RootModel[list[Any]]):
 
 
 class Questions1(VeniceBaseModel):
-    type: Type98
+    type: Type99
     instructions: Annotated[
         Instructions2 | dict[str, Any] | Instructions3,
         Field(
@@ -3816,7 +3939,7 @@ class Questions1(VeniceBaseModel):
     ]
 
 
-class Type99(Enum):
+class Type100(Enum):
     score = "score"
 
 
@@ -3843,7 +3966,7 @@ class Instructions5(RootModel[list[Any]]):
 
 
 class Questions2(VeniceBaseModel):
-    type: Type99
+    type: Type100
     instructions: Annotated[
         Instructions4 | dict[str, Any] | Instructions5,
         Field(
@@ -4156,6 +4279,22 @@ class Duration(Enum):
     field_28s = "28s"
     field_29s = "29s"
     field_30s = "30s"
+    field_31s = "31s"
+    field_32s = "32s"
+    field_33s = "33s"
+    field_34s = "34s"
+    field_35s = "35s"
+    field_36s = "36s"
+    field_37s = "37s"
+    field_38s = "38s"
+    field_39s = "39s"
+    field_40s = "40s"
+    field_41s = "41s"
+    field_42s = "42s"
+    field_43s = "43s"
+    field_44s = "44s"
+    field_45s = "45s"
+    field_60s = "60s"
     field_1 = "-1"
     field_1_gen = "1 gen"
     auto = "auto"
@@ -4234,23 +4373,38 @@ class CameraTrajectoryItem(VeniceBaseModel):
     distance: Annotated[float, Field(gt=0.0)]
 
 
-class Type100(Enum):
+class Type101(Enum):
     subject = "subject"
     background = "background"
+
+
+class RefName(Enum):
+    field_ = ""
+
+
+class RefName1(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The single-token name the prompt uses for the image, up to 64 letters, digits, underscores or hyphens. Explicit names must be unique within image_references after canonicalizing reserved names (for example, image1 and Image1 collide; empty names count as omitted, and custom names like hero and Hero remain distinct). Used by PixVerse C1 reference-to-video; defaults to Image1, Image2 and so on.",
+            max_length=64,
+            pattern="^[A-Za-z0-9_-]{1,64}$",
+        ),
+    ]
 
 
 class ImageReference(VeniceBaseModel):
     image_url: Annotated[str, Field(description="The reference image. Must be a URL or data URL.")]
     type: Annotated[
-        Type100 | None,
+        Type101 | None,
         Field(
             description="Whether the image shows a subject or a background. Used by PixVerse C1 reference-to-video; defaults to subject."
         ),
     ] = None
     ref_name: Annotated[
-        str | None,
+        RefName | RefName1 | None,
         Field(
-            description="The name the prompt uses for the image. Used by PixVerse C1 reference-to-video; defaults to Image1, Image2 and so on."
+            description="The single-token name the prompt uses for the image, up to 64 letters, digits, underscores or hyphens. Explicit names must be unique within image_references after canonicalizing reserved names (for example, image1 and Image1 collide; empty names count as omitted, and custom names like hero and Hero remain distinct). Used by PixVerse C1 reference-to-video; defaults to Image1, Image2 and so on."
         ),
     ] = None
     audio_url: Annotated[
@@ -4261,11 +4415,29 @@ class ImageReference(VeniceBaseModel):
     ] = None
 
 
+class RefName2(Enum):
+    field_ = ""
+
+
+class RefName3(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="An optional single-token label of up to 64 letters, digits, underscores or hyphens. Explicit names must be unique within video_references after canonicalizing reserved names (for example, video1 and Video1 collide; empty names count as omitted, and custom names like clip and Clip remain distinct).",
+            max_length=64,
+            pattern="^[A-Za-z0-9_-]{1,64}$",
+        ),
+    ]
+
+
 class VideoReference(VeniceBaseModel):
     video_url: Annotated[str, Field(description="The reference clip. Must be a URL or data URL.")]
-    ref_name: Annotated[str | None, Field(description="An optional label for the reference.")] = (
-        None
-    )
+    ref_name: Annotated[
+        RefName2 | RefName3 | None,
+        Field(
+            description="An optional single-token label of up to 64 letters, digits, underscores or hyphens. Explicit names must be unique within video_references after canonicalizing reserved names (for example, video1 and Video1 collide; empty names count as omitted, and custom names like clip and Clip remain distinct)."
+        ),
+    ] = None
     audio_url: Annotated[
         str | None,
         Field(
@@ -4302,18 +4474,18 @@ class QueueVideoRequest(VeniceBaseModel):
     prompt: Annotated[
         str | None,
         Field(
-            description="The prompt to use for video generation. Required for most models; optional for H3 Max Multi-Angle. The maximum length varies by model (default 2500 characters, up to 32000 for some models).",
+            description="The prompt to use for video generation. Required for most models; optional for H3 Max Multi-Angle. The maximum length varies by model (default 2500 characters, up to 52000 for some models).",
             examples=["Commerce being conducted in the city of Venice, Italy."],
-            max_length=32000,
+            max_length=52000,
             min_length=1,
         ),
     ] = None
     negative_prompt: Annotated[
         str | None,
         Field(
-            description="Optional negative prompt. The maximum length varies by model (default 2500 characters, up to 32000 for some models).",
+            description="Optional negative prompt. The maximum length varies by model (default 2500 characters, up to 52000 for some models).",
             examples=["low resolution, error, worst quality, low quality, defects"],
-            max_length=32000,
+            max_length=52000,
         ),
     ] = None
     duration: Annotated[
@@ -4535,15 +4707,15 @@ class QueueVideoRequest(VeniceBaseModel):
     reference_image_urls: Annotated[
         list[str] | None,
         Field(
-            description="For models with reference image support, up to 30 images for character/style consistency. Each must be a URL or data URL.",
+            description="For models with reference image support, up to 50 images for character/style consistency. Each must be a URL or data URL.",
             examples=[["data:image/png;base64,iVBORw0K..."]],
-            max_length=30,
+            max_length=50,
         ),
     ] = None
     image_references: Annotated[
         list[ImageReference] | None,
         Field(
-            description="For models with reference image support, up to 30 reference images given as objects instead of plain URLs, so each one can have a type, a name in the prompt or its own voice. Wan 2.7 reference-to-video takes at most 5 reference images and videos combined.",
+            description="For models with reference image support, up to 50 reference images given as objects instead of plain URLs, so each one can have a type, a name in the prompt or its own voice. Wan 2.7 reference-to-video takes at most 5 reference images and videos combined.",
             examples=[
                 [
                     {
@@ -4552,7 +4724,7 @@ class QueueVideoRequest(VeniceBaseModel):
                     }
                 ]
             ],
-            max_length=30,
+            max_length=50,
         ),
     ] = None
     reference_video_urls: Annotated[
@@ -4639,14 +4811,14 @@ class QueueVideoRequest(VeniceBaseModel):
     draft: Annotated[
         bool | None,
         Field(
-            description="Seedance 2.5 only (models with supportsDraftMode). Generate a fast 480p draft. The response includes draft_task_id; upgrade it to 1080p within 7 days by sending draft_task_id.",
+            description="Seedance 2.5 only (models with supportsDraftMode). Generate a fast 480p draft. The response includes draft_task_id; upgrade it to 1080p or 4k within 14 days by sending draft_task_id.",
             examples=[False],
         ),
     ] = None
     draft_task_id: Annotated[
         UUID | None,
         Field(
-            description="Seedance 2.5 only. queue_id of your own draft to upgrade to 1080p. Duration, aspect ratio and audio follow the draft; media inputs are ignored. Cannot be combined with draft.",
+            description="Seedance 2.5 only. queue_id of your own draft to upgrade to 1080p or 4k. Duration, aspect ratio and audio follow the draft; media inputs are ignored. Cannot be combined with draft.",
             examples=["123e4567-e89b-12d3-a456-426614174000"],
         ),
     ] = None
@@ -4737,11 +4909,20 @@ class QuoteVideoRequest(VeniceBaseModel):
             examples=["data:image/png;base64,iVBORw0K..."],
         ),
     ] = None
+    input_duration: Annotated[
+        float | None,
+        Field(
+            description="For PixVerse V6 R2V, send the longest reference video length in seconds (greater than 0, up to 15). Billing rounds it up to whole seconds. If omitted, the quote uses reference_video_total_duration, which can overestimate the charge for two clips. For Seedance 2.5 Edit, send the edited clip length instead.",
+            examples=[5],
+            ge=0.0,
+            le=30.0,
+        ),
+    ] = None
     reference_video_total_duration: Annotated[
         float | None,
         Field(
-            description="For R2V models (e.g. Seedance 2.0 / 2.5 R2V), the aggregate duration in seconds of all reference videos to include in the quote (max 150s; per-clip and family caps vary by model). When provided, the quote reflects the BytePlus 'input with video' rate tier and the (input+output)×pixels token formula. Required when quoting Seedance source-matched duration (`-1`/`auto`) or aspect ratio (`adaptive`/`auto`). When omitted for ordinary fixed-duration quotes, the quote returns the no-reference baseline.",
-            examples=[5],
+            description="Total reference video length in seconds (max 150s; model limits vary). PixVerse V6 R2V accepts up to 15s combined. For two 5s clips, send 10 here and 5 in `input_duration`. Seedance uses the total for its input-with-video rate and (input+output)×pixels formula. Required for Seedance source-matched duration (`-1`/`auto`) or aspect ratio (`adaptive`/`auto`).",
+            examples=[10],
             ge=0.0,
         ),
     ] = None
@@ -4752,7 +4933,7 @@ class QuoteVideoRequest(VeniceBaseModel):
     draft_task_id: Annotated[
         UUID | None,
         Field(
-            description="Seedance 2.5 only. Quote the 1080p HD upgrade of your own draft. Requires authentication.",
+            description="Seedance 2.5 only. Quote the 1080p or 4k upgrade of your own draft. Requires authentication.",
             examples=["123e4567-e89b-12d3-a456-426614174000"],
         ),
     ] = None
@@ -5958,6 +6139,13 @@ class Constraints2(VeniceBaseModel):
             examples=[False],
         ),
     ]
+    reference_video_plus_output_max_seconds: Annotated[
+        float | None,
+        Field(
+            description="The most seconds the reference videos and the output may last together. POST /video/queue rejects a longer request with HTTP 422 before charging.",
+            examples=[30],
+        ),
+    ] = None
     prompt_character_limit: Annotated[
         float | None,
         Field(
@@ -6044,7 +6232,7 @@ class Constraints3(VeniceBaseModel):
     ] = None
 
 
-class Input14(VeniceBaseModel):
+class Input15(VeniceBaseModel):
     usd: Annotated[float, Field(description="USD cost per million input tokens", examples=[0.7])]
     diem: Annotated[float, Field(description="Diem cost per million input tokens", examples=[7])]
 
@@ -6105,7 +6293,7 @@ class Output6(VeniceBaseModel):
     diem: Annotated[float, Field(description="Diem cost per million output tokens", examples=[28])]
 
 
-class Input15(VeniceBaseModel):
+class Input16(VeniceBaseModel):
     usd: Annotated[
         float,
         Field(
@@ -6198,7 +6386,7 @@ class Extended(VeniceBaseModel):
             examples=[200000],
         ),
     ]
-    input: Input15
+    input: Input16
     output: Output7
     cache_input: CacheInput1 | None = None
     cache_write: CacheWrite1 | None = None
@@ -6206,7 +6394,7 @@ class Extended(VeniceBaseModel):
 
 
 class Pricing(VeniceBaseModel):
-    input: Input14
+    input: Input15
     cache_input: Annotated[
         CacheInput | None,
         Field(
@@ -6334,7 +6522,7 @@ class Pricing1(VeniceBaseModel):
     upscale: Upscale
 
 
-class Input16(VeniceBaseModel):
+class Input17(VeniceBaseModel):
     usd: Annotated[
         float,
         Field(description="USD cost per million input characters", examples=[3.5]),
@@ -6346,7 +6534,7 @@ class Input16(VeniceBaseModel):
 
 
 class Pricing2(VeniceBaseModel):
-    input: Input16
+    input: Input17
 
 
 class PerAudioSecond(VeniceBaseModel):
@@ -6900,7 +7088,7 @@ class OwnedBy(Enum):
     venice_ai = "venice.ai"
 
 
-class Type101(Enum):
+class Type102(Enum):
     asr = "asr"
     decision = "decision"
     embedding = "embedding"
@@ -6948,7 +7136,7 @@ class ModelResponse(VeniceBaseModel):
     model_spec: ModelSpec
     object: Annotated[Object1, Field(description="Object type", examples=["model"])]
     owned_by: Annotated[OwnedBy, Field(description="Who runs the model", examples=["venice.ai"])]
-    type: Annotated[Type101, Field(description="Model type", examples=["text"])]
+    type: Annotated[Type102, Field(description="Model type", examples=["text"])]
 
 
 class ModelTraitSchema(RootModel[dict[str, str]]):

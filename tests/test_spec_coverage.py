@@ -69,7 +69,11 @@ OPERATIONS: dict[tuple[str, str], tuple[str, dict[str, Any], dict[str, str]]] = 
     ("GET", "/api_keys/{id}"): ("api_keys.get", {"id": "k1"}, {"id": "k1"}),
     ("GET", "/api_keys/rate_limits"): ("api_keys.rate_limits", {}, {}),
     ("GET", "/api_keys/rate_limits/log"): ("api_keys.rate_limits_log", {}, {}),
-    ("GET", "/api_keys/generate_web3_key"): ("api_keys.generate_web3_key_challenge", {}, {}),
+    ("GET", "/api_keys/generate_web3_key"): (
+        "api_keys.generate_web3_key_challenge",
+        {"address": "0x1"},
+        {},
+    ),
     ("POST", "/api_keys/generate_web3_key"): (
         "api_keys.generate_web3_key",
         {"api_key_type": "INFERENCE", "address": "0x1", "signature": "s", "token": "t"},

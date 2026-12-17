@@ -70,6 +70,7 @@ def _fields(model: type) -> set[str]:
                 "model_type",
                 "per_reference_audio",
                 "prompt_character_limit",
+                "reference_video_plus_output_max_seconds",
                 "resolutions",
                 "supportsHdr",
                 "topaz",

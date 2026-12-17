@@ -7,7 +7,7 @@ A typed, async-first Python client for the [Venice.ai](https://venice.ai) API.
 - **Venice has no official Python SDK.** `github.com/veniceai` publishes a
   CLI, docs, MCP server, and x402 client — no Python library.
 - **But they do publish an OpenAPI 3.0 spec** at
-  `github.com/veniceai/api-docs/blob/main/swagger.yaml`.
+  `https://api.venice.ai/api/v1/swagger.yaml`.
 - This project treats that spec as the source of truth for types and wraps
   it in a small hand-written `httpx` client with Venice-specific ergonomics
   (`venice_parameters`, typed errors, binary response handling, video
@@ -17,7 +17,7 @@ A typed, async-first Python client for the [Venice.ai](https://venice.ai) API.
 
 veniceresch is deliberately thin:
 
-- **Spec-generated.** Types come from Venice's own swagger. A weekly CI job
+- **Spec-generated.** Types come from Venice's own swagger. A daily CI job
   flags upstream spec drift, and a test ties every documented endpoint (49 of
   49) to a client method.
 - **Small footprint.** Native sync *and* async clients on `httpx`, three runtime
@@ -182,7 +182,7 @@ edited = await client.image.edit(
     image=Path("cat.png"),
     prompt="make it blue",
     model="flux-edit",
-    safe_mode=False,  # Venice defaults to True: NSFW output comes back blurred
+    safe_mode=False,  # omitted = the API key's safeMode decides whether NSFW is blurred
 )
 
 # Multi-edit (max image count is per model: capabilities.maxInputImages)
@@ -526,6 +526,7 @@ await client.api_keys.create(
     limit_period="MONTH",  # EPOCH (daily, default) | MONTH | LIFETIME
     model_privacy="PRIVATE_ONLY",  # ALL | PRIVATE_TEXT | PRIVATE_ONLY
     ip_allowlist=["203.0.113.7", "10.0.0.0/8"],
+    safe_mode=True,  # blur adult images by default; new keys default to False
 )
 await client.api_keys.update(id="k1", ip_allowlist=[])  # [] clears the allowlist
 
@@ -535,20 +536,28 @@ exceedances = await client.api_keys.rate_limits_log()
 
 The `/api_keys/generate_web3_key` endpoints mint a key from a wallet
 signature instead of an admin token; they skip the default `Authorization`
-header automatically. Bring your own signer:
+header automatically. Venice returns a readable message bound to your wallet
+and key type; sign that with `personal_sign`, using your own signer:
 
 ```python
-challenge = await client.api_keys.generate_web3_key_challenge()
-signature = my_wallet.sign(challenge.data["token"])  # your signing code
+challenge = await client.api_keys.generate_web3_key_challenge(
+    address="0x...",
+    api_key_type="INFERENCE",  # or "ADMIN"
+)
+signature = my_wallet.personal_sign(challenge.data["message"])  # your signing code
 
 minted = await client.api_keys.generate_web3_key(
-    api_key_type="INFERENCE",
+    api_key_type="INFERENCE",  # must match the signed message
     address="0x...",
     signature=signature,
     token=challenge.data["token"],
 )
 print(minted.data["apiKey"])
 ```
+
+Calling `generate_web3_key_challenge()` without `address=` still works but
+returns Venice's legacy token, which stops being accepted on 2026-12-26; it
+emits a `DeprecationWarning`.
 
 ## x402 (wallet-paid credit)
 
@@ -668,6 +677,18 @@ except VeniceContentViolationError as exc:
 `VeniceConnectionError.__cause__` is the underlying `httpx` exception if
 you need to introspect it.
 
+Every `VeniceAPIError` built from a response also carries:
+
+- `exc.request_id`: Venice's ID for the request (UUIDv7, from `X-Request-Id`
+  or the body's `venice_request_id`). Log it; support asks for it.
+- `exc.inference_request_id`: set when the request reached inference.
+- `exc.credits_refunded`: `True` / `False` when the body says whether you were
+  charged (content-policy rejections, failed video jobs), else `None`.
+
+A video job that failed at submit time comes back from `video.retrieve` (and so
+from `wait_for_completion`) as an HTTP error with `credits_refunded` set, as a
+400 / 413 / 422 / 500 / 503 depending on the failure.
+
 ### Retrying
 
 The SDK never retries by itself, so your policy stays yours. Two helpers
@@ -675,8 +696,9 @@ make it easy to write one:
 
 - `veniceresch.is_retryable(exc)` is True for transport failures, 408, 429
   and 5xx, and for a content violation whose body says `retryable: true`.
-  Everything else is False: auth, balance, validation, not found, failed jobs,
-  and `wait_for_completion` deadlines (the job may still be running, so poll
+  Everything else is False: auth, balance, validation, not found, failed jobs
+  (including any error carrying `credits_refunded`, even a 5xx: the work already
+  ended), and `wait_for_completion` deadlines (the job may still be running, so poll
   again instead of resubmitting).
 - `exc.retry_after` (on every `VeniceAPIError`) holds the seconds the server
   asked you to wait, from `Retry-After`, or `None`. Any `x-ratelimit-*` /
@@ -798,7 +820,7 @@ Run `bash scripts/regen_types.sh` with the venv active too (it uses
 | x402 | `/x402/balance/{walletAddress}`, `/x402/top-up`, `/x402/transactions/{walletAddress}` | — |
 | crypto | `/crypto/rpc/networks`, `/crypto/rpc/{network}` (JSON-RPC proxy) | — |
 
-All 49 live paths in Venice's current OpenAPI spec (`20261123`) are covered
+All 49 live paths in Venice's current OpenAPI spec (`20261216`) are covered
 (`/systemone` via its `/decisions` alias). The two retired paths keep
 deprecated stubs that raise `VeniceGoneError` and go away in 1.0. The x402 and
 web3 endpoints use wallet-based auth — this SDK accepts the signed header

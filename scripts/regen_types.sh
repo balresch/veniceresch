@@ -6,7 +6,7 @@
 #   bash scripts/regen_types.sh --offline  # skip fetch; use the pinned vendor copy
 set -euo pipefail
 
-SWAGGER_URL="https://raw.githubusercontent.com/veniceai/api-docs/main/swagger.yaml"
+SWAGGER_URL="https://api.venice.ai/api/v1/swagger.yaml"
 VENDORED="vendor/venice-swagger.yaml"
 OUT="src/veniceresch/_generated.py"
 

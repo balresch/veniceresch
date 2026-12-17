@@ -23,10 +23,21 @@ Access controls on create / update / web3 create:
   key. On ``update``, pass ``[]`` to clear it (allow any IP); omit / ``None``
   to leave it unchanged. Requests from other IPs fail with
   :class:`~veniceresch._errors.VenicePermissionError` (403).
+- ``safe_mode`` (create / web3 create only; ``safeMode`` on the wire) —
+  whether image requests made with the key blur adult content by default. A
+  request's own ``safe_mode`` overrides it. Venice defaults new keys to
+  ``False`` (keys from before the setting existed are ``True``), and it can't
+  be changed after creation.
+
+Wallet keys: call ``generate_web3_key_challenge(address=..., api_key_type=...)``,
+sign ``data["message"]`` with ``personal_sign``, then pass ``data["token"]``
+and the signature to ``generate_web3_key``. The legacy challenge (no
+``address``; the token itself is signed) stops being accepted on 2026-12-26.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -72,11 +83,14 @@ def _create_body(
     limit_period: str | None,
     model_privacy: str | None,
     ip_allowlist: Sequence[str] | None,
+    safe_mode: bool | None,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "apiKeyType": api_key_type,
         "description": description,
     }
+    if safe_mode is not None:
+        body["safeMode"] = safe_mode
     if consumption_limit is not None:
         body["consumptionLimit"] = consumption_limit
     if expires_at is not None:
@@ -128,6 +142,7 @@ def _web3_create_body(
     limit_period: str | None,
     model_privacy: str | None,
     ip_allowlist: Sequence[str] | None,
+    safe_mode: bool | None,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "apiKeyType": api_key_type,
@@ -135,6 +150,8 @@ def _web3_create_body(
         "signature": signature,
         "token": token,
     }
+    if safe_mode is not None:
+        body["safeMode"] = safe_mode
     if description is not None:
         body["description"] = description
     if consumption_limit is not None:
@@ -148,6 +165,28 @@ def _web3_create_body(
         ip_allowlist=ip_allowlist,
     )
     return body
+
+
+_LEGACY_CHALLENGE_WARNING = (
+    "generate_web3_key_challenge() without address= requests a legacy token, "
+    "which Venice stops accepting on 2026-12-26. Pass address= (and "
+    "api_key_type=) and sign the returned data['message'] instead."
+)
+
+
+def _challenge_params(address: str | None, api_key_type: str | None) -> dict[str, Any] | None:
+    if address is None:
+        if api_key_type is not None:
+            raise ValueError(
+                "api_key_type= needs address=: the key type is named in the "
+                "message bound to that wallet"
+            )
+        warnings.warn(_LEGACY_CHALLENGE_WARNING, DeprecationWarning, stacklevel=3)
+        return None
+    params: dict[str, Any] = {"address": address}
+    if api_key_type is not None:
+        params["apiKeyType"] = api_key_type
+    return params
 
 
 class AsyncApiKeysResource:
@@ -174,6 +213,7 @@ class AsyncApiKeysResource:
         limit_period: str | None = None,
         model_privacy: str | None = None,
         ip_allowlist: Sequence[str] | None = None,
+        safe_mode: bool | None = None,
     ) -> ApiKeyCreateResponse:
         body = _create_body(
             api_key_type=api_key_type,
@@ -183,6 +223,7 @@ class AsyncApiKeysResource:
             limit_period=limit_period,
             model_privacy=model_privacy,
             ip_allowlist=ip_allowlist,
+            safe_mode=safe_mode,
         )
         raw = await self._client._request_json("POST", "/api_keys", json_body=body)
         return ApiKeyCreateResponse.model_validate(raw)
@@ -222,11 +263,31 @@ class AsyncApiKeysResource:
         raw = await self._client._request_json("GET", "/api_keys/rate_limits/log")
         return ApiKeyRateLimitLogsResponse.model_validate(raw)
 
-    async def generate_web3_key_challenge(self) -> Web3KeyChallengeResponse:
-        """Fetch the SIWE challenge token to sign with the wallet's private key."""
+    async def generate_web3_key_challenge(
+        self,
+        *,
+        address: str | None = None,
+        api_key_type: str | None = None,
+    ) -> Web3KeyChallengeResponse:
+        """Fetch a key-request challenge for a wallet.
+
+        With ``address`` (a 0x-prefixed EVM address), ``data["message"]`` is a
+        readable message bound to that wallet and to ``api_key_type``
+        (``"INFERENCE"`` by default, or ``"ADMIN"``): sign it with
+        ``personal_sign`` and pass ``data["token"]`` plus the signature to
+        :meth:`generate_web3_key`, with the same ``api_key_type``. Each token
+        mints one key.
+
+        Without ``address`` you get a legacy token (sign the token itself;
+        INFERENCE keys only). Venice stops accepting those on 2026-12-26, so
+        that form emits a :class:`DeprecationWarning`. ``api_key_type``
+        without ``address`` raises :class:`ValueError`.
+        """
+        params = _challenge_params(address, api_key_type)
         raw = await self._client._request_json(
             "GET",
             "/api_keys/generate_web3_key",
+            params=params,
             no_auth=True,
         )
         return Web3KeyChallengeResponse.model_validate(raw)
@@ -244,12 +305,15 @@ class AsyncApiKeysResource:
         limit_period: str | None = None,
         model_privacy: str | None = None,
         ip_allowlist: Sequence[str] | None = None,
+        safe_mode: bool | None = None,
     ) -> Web3KeyCreateResponse:
-        """Mint an API key from a signed SIWE challenge.
+        """Mint an API key from a signed wallet challenge.
 
-        Call :meth:`generate_web3_key_challenge` first to obtain ``token``;
-        sign it with the wallet's private key to produce ``signature``,
-        then pass both back here along with the wallet ``address``.
+        Call :meth:`generate_web3_key_challenge` with ``address`` (and
+        ``api_key_type``) first; ``signature`` is the ``personal_sign``
+        signature of its ``data["message"]`` and ``token`` is its
+        ``data["token"]``. ``api_key_type`` must match the type named in the
+        signed message. veniceresch doesn't sign: use your own wallet tooling.
         """
         body = _web3_create_body(
             api_key_type=api_key_type,
@@ -262,6 +326,7 @@ class AsyncApiKeysResource:
             limit_period=limit_period,
             model_privacy=model_privacy,
             ip_allowlist=ip_allowlist,
+            safe_mode=safe_mode,
         )
         raw = await self._client._request_json(
             "POST",
@@ -296,6 +361,7 @@ class ApiKeysResource:
         limit_period: str | None = None,
         model_privacy: str | None = None,
         ip_allowlist: Sequence[str] | None = None,
+        safe_mode: bool | None = None,
     ) -> ApiKeyCreateResponse:
         body = _create_body(
             api_key_type=api_key_type,
@@ -305,6 +371,7 @@ class ApiKeysResource:
             limit_period=limit_period,
             model_privacy=model_privacy,
             ip_allowlist=ip_allowlist,
+            safe_mode=safe_mode,
         )
         raw = self._client._request_json("POST", "/api_keys", json_body=body)
         return ApiKeyCreateResponse.model_validate(raw)
@@ -344,10 +411,31 @@ class ApiKeysResource:
         raw = self._client._request_json("GET", "/api_keys/rate_limits/log")
         return ApiKeyRateLimitLogsResponse.model_validate(raw)
 
-    def generate_web3_key_challenge(self) -> Web3KeyChallengeResponse:
+    def generate_web3_key_challenge(
+        self,
+        *,
+        address: str | None = None,
+        api_key_type: str | None = None,
+    ) -> Web3KeyChallengeResponse:
+        """Fetch a key-request challenge for a wallet.
+
+        With ``address`` (a 0x-prefixed EVM address), ``data["message"]`` is a
+        readable message bound to that wallet and to ``api_key_type``
+        (``"INFERENCE"`` by default, or ``"ADMIN"``): sign it with
+        ``personal_sign`` and pass ``data["token"]`` plus the signature to
+        :meth:`generate_web3_key`, with the same ``api_key_type``. Each token
+        mints one key.
+
+        Without ``address`` you get a legacy token (sign the token itself;
+        INFERENCE keys only). Venice stops accepting those on 2026-12-26, so
+        that form emits a :class:`DeprecationWarning`. ``api_key_type``
+        without ``address`` raises :class:`ValueError`.
+        """
+        params = _challenge_params(address, api_key_type)
         raw = self._client._request_json(
             "GET",
             "/api_keys/generate_web3_key",
+            params=params,
             no_auth=True,
         )
         return Web3KeyChallengeResponse.model_validate(raw)
@@ -365,6 +453,7 @@ class ApiKeysResource:
         limit_period: str | None = None,
         model_privacy: str | None = None,
         ip_allowlist: Sequence[str] | None = None,
+        safe_mode: bool | None = None,
     ) -> Web3KeyCreateResponse:
         body = _web3_create_body(
             api_key_type=api_key_type,
@@ -377,6 +466,7 @@ class ApiKeysResource:
             limit_period=limit_period,
             model_privacy=model_privacy,
             ip_allowlist=ip_allowlist,
+            safe_mode=safe_mode,
         )
         raw = self._client._request_json(
             "POST",

@@ -949,6 +949,13 @@ and promised for removal in 1.0:
 - `image.upscale(enhance=...)` → `creativity=`.
 - The deprecated `BillingUsageResponse` / `VideoTranscriptionResponse` models in
   `types.py`.
+- Also in 1.0 (a reclassification, not a removal): raise a dedicated
+  `VeniceVideoFailedError` subclass (real `status_code`, `credits_refunded`,
+  `queue_id`) when `/video/retrieve` replays a submit-time job failure (any
+  error body with `credits_refunded`, except the provider-policy shape).
+  0.12.0 kept the status classes (`VeniceValidationError` /
+  `VeniceServerError` / `VenicePayloadTooLargeError`) so existing `except`
+  clauses still match, and only made `is_retryable()` return `False`.
 
 **Fix.** Delete them (async + sync), their tests and their README/CLAUDE.md
 mentions, and add a `### Removed` CHANGELOG entry. Do this only as part of a
@@ -966,6 +973,10 @@ strengths (spec-generated, thin, wire-correct). Ordered by value / cost.
 ---
 
 ## 20. Spec-drift watch  — DONE
+
+**Update (2026-12-16, 0.12.0):** `veniceai/api-docs` went away (404) after
+the 2026-12-15 run. Both scripts now fetch
+`https://api.venice.ai/api/v1/swagger.yaml`, and the workflow runs daily.
 
 **Done (2026-11-15).** `scripts/spec_drift.py` (PyYAML + stdlib) diffs upstream vs vendored: spec version, added/removed operations, structural vs doc-only changes for operations and component schemas; exit 0/1/2. `.github/workflows/spec-drift.yml` runs it Mondays 06:30 UTC (and on dispatch) and opens one `spec-drift` issue, or edits it + comments only when the summary changed. First local run already found upstream `20261113.174621` vs vendored `20261108.095455` (7 operations and 9 schemas changed structurally, +`X402SignInError`).
 
@@ -1067,9 +1078,11 @@ bytes). Async callers can wrap in `asyncio.to_thread`.
 
 **Priority: medium. Strength: wire correctness / headers.**
 
-**Problem.** The spec declares `X-Balance-Remaining` on 26 operations and the
-model-deprecation headers (`x-venice-model-deprecation-warning`,
-`x-venice-deprecated`, …) on 4, but only the image methods surface them
+**Problem.** The spec declares `X-Balance-Remaining` on 26 operations and, as
+of `20261216`, the model-deprecation headers (`x-venice-model-deprecation-warning`,
+`x-venice-deprecated`, `x-venice-deprecated-replacement`, RFC `Deprecation` /
+`Sunset`) on 18 (chat, responses, embeddings, audio, video, decisions,
+images). Only the image methods surface them
 (`ImageResponseMetadata`, 0.8.0). Chat callers can't see their remaining
 balance or that the model they use is being retired.
 
@@ -1110,4 +1123,33 @@ to pick venice-py instead (CLI, built-in retries/rate limiting, x402 signing,
 TEE). Then, with the user's OK, a PR to `veniceai/builtinvenice` updating
 `content/projects/balresch-veniceresch.yaml` with the same one-line
 positioning.
+
+---
+
+## Landscape follow-ups (2026-12-16)
+
+From the refreshed `LANDSCAPE.md`. venice-py shipped the address-bound wallet
+challenge (2.16.0, 11-29) and `safeMode` (2.17.0, 12-08) weeks before us,
+and the 2026-12-26 legacy-token cutoff was only spotted while reading a field
+diff by hand.
+
+---
+
+## 28. Flag dated wire changes in the drift summary  — TODO
+
+**Priority: high, small. Strength: spec-generated / drift-guarded.**
+
+**Problem.** `spec_drift.py` lists *which* operations and schemas changed,
+not *what* changed. A deadline in a description ("stops being accepted on
+2026-12-26") sits in a doc-only-looking diff.
+
+**Fix.** In the drift summary, add a short "Changed fields" section: per
+changed schema/operation, added/removed properties and parameters, plus any
+added description text that contains a date or `deprecat` / `sunset` /
+`stops being accepted` / `no longer`, quoted with its location, listed first.
+Keep it PyYAML + stdlib and cap the length (the issue body has a size limit).
+
+**Acceptance:** run against the `20261123` → `20261216` pair, the summary
+names the `address` / `apiKeyType` parameters and quotes the 2026-12-26
+sentence at the top.
 
